@@ -1,0 +1,26 @@
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+
+# Build artifacts
+target/
+build/
+node_modules/
+dist/
+.vite/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Env / secrets — never commit (design hard constraint: zero hardcoded secrets)
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+*.keystore
