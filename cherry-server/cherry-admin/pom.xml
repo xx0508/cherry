@@ -45,6 +45,18 @@
             <artifactId>mysql-connector-j</artifactId>
             <scope>runtime</scope>
         </dependency>
+        <!-- Flyway 12.4.0（Boot 管；§5 迁移）。⚠ Boot 4.1 把 FlywayAutoConfiguration 从
+             spring-boot-autoconfigure 拆进独立模块 spring-boot-flyway；只放 flyway-core
+             引擎但缺自动配置 glue → Flyway 永不激活（debug 报告里 FlywayAutoConfiguration 缺席证实）。
+             故须 spring-boot-flyway（auto-config + 传递 flyway-core）+ flyway-mysql（Flyway 10+ DB 方言模块）。 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-flyway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-mysql</artifactId>
+        </dependency>
         <!-- H2（P0 dev 验证 fallback，MySQL 不在场时；prod 切 MySQL） -->
         <dependency>
             <groupId>com.h2database</groupId>
