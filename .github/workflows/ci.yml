@@ -1,0 +1,33 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    name: build (JDK 25 + Boot 4.1)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 25 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      # §15：编译 + 单元/集成测试（Testcontainers MySQL 9.x 需 Docker，GHA runner 自带）
+      # 静态分析（Spotless/Checkstyle/SpotBugs/ErrorProne）+ ArchUnit 门禁随 P0 收尾补齐
+      - name: Build & test
+        run: mvn -B -ntp verify -f cherry-server/pom.xml
+
+      - name: Upload JaCoCo report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-report
+          path: cherry-server/**/target/site/jacoco/
+          if-no-files-found: warn

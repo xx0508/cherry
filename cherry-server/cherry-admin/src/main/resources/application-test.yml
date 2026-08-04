@@ -1,0 +1,14 @@
+# test profile：Testcontainers 提供 datasource（@DynamicPropertySource 注入容器）。
+# 此处仅 flyway + mybatis + 日志配置；无固定 datasource（避免与容器冲突）。
+spring:
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+mybatis-flex:
+  global-config:
+    print-banner: false
+
+logging:
+  level:
+    com.mybatisflex: debug   # spike 测试可见 SQL（tenant_id/dept_id 注入）

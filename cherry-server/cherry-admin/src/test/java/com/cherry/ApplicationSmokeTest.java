@@ -1,0 +1,111 @@
+package com.cherry;
+
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import io.micrometer.tracing.Tracer;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.web.client.RestClient;
+
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * P0 地基 smoke 测试（§14 checkpoint：boot + /actuator/health UP + 三库 auto-config）。
+ *
+ * <p>Boot 4.1 移除 TestRestTemplate/@AutoConfigureMockMvc，改用 Spring Framework {@link RestClient}（spring-web）。
+ * H2（@DynamicPropertySource 最高优先级覆盖 dev datasource）+ 关 Flyway（smoke 不验迁移），
+ * 无需 MySQL/Docker 即验 Boot 4.1 下 springdoc/micrometer-tracing/resilience4j 自动配置兼容性（Task #10/#11/#12）。
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+class ApplicationSmokeTest {
+
+    @DynamicPropertySource
+    static void h2(DynamicPropertyRegistry r) {
+        r.add("spring.datasource.url", () -> "jdbc:h2:mem:cherry;MODE=MySQL;DB_CLOSE_DELAY=-1");
+        r.add("spring.datasource.username", () -> "sa");
+        r.add("spring.datasource.password", () -> "");
+        r.add("spring.datasource.driver-class-name", () -> "org.h2.Driver");
+        r.add("spring.datasource.hikari.connection-init-sql", () -> "SELECT 1");  // H2 不认 SET time_zone（dev MySQL 专用），smoke 覆盖为 no-op
+        r.add("spring.flyway.enabled", () -> "false");   // smoke 不验迁移（Testcontainers 验真 MySQL 迁移）
+    }
+
+    @LocalServerPort
+    int port;
+
+    @Autowired(required = false)
+    Tracer tracer;
+
+    @Autowired(required = false)
+    CircuitBreakerRegistry circuitBreakerRegistry;
+
+    private RestClient client;
+
+    @BeforeEach
+    void setUp() {
+        client = RestClient.builder().baseUrl("http://localhost:" + port).build();
+    }
+
+    @Test
+    void context_loads() {
+        assertThat(client).isNotNull();
+    }
+
+    @Test
+    void actuator_health_up() {
+        ResponseEntity<Map> health = client.get().uri("/actuator/health").retrieve().toEntity(Map.class);
+        assertThat(health.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(health.getBody()).isNotNull();
+        assertThat(health.getBody().get("status")).isEqualTo("UP");
+    }
+
+    @Test
+    void actuator_readiness_probe_up() {
+        ResponseEntity<Map> probe = client.get().uri("/actuator/health/readiness").retrieve().toEntity(Map.class);
+        assertThat(probe.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(probe.getBody().get("status")).isEqualTo("UP");
+    }
+
+    /** Task #11：micrometer-tracing-bridge-otel 自动配置 Tracer（请求期填 MDC traceId/spanId）
+     *  P0 checkpoint「logs contain traceId」：不仅断言 bean 存在，且实造 span 验证 OTel SDK 真实 + MDC 桥接填充 traceId */
+    @Test
+    void tracing_auto_configured() {
+        assertThat(tracer).as("micrometer-tracing-bridge-otel Tracer bean").isNotNull();
+
+        io.micrometer.tracing.Span span = tracer.nextSpan().name("p0-trace-check").start();
+        try (io.micrometer.tracing.Tracer.SpanInScope scope = tracer.withSpan(span)) {
+            // OTel SDK 应为真实 span（非 no-op），traceId 为 32 位 hex
+            assertThat(span.context().traceId())
+                    .as("span.traceId 真实（OTel SDK 非 no-op）")
+                    .isNotBlank()
+                    .hasSize(32);
+            // MDC 桥接（Slf4jCurrentTraceContextEventListener）应将 traceId 写入 MDC
+            assertThat(org.slf4j.MDC.get("traceId"))
+                    .as("MDC traceId 在 span 活跃期被填充")
+                    .isEqualTo(span.context().traceId());
+        } finally {
+            span.end();
+        }
+    }
+
+    /** Task #12：resilience4j 2.x 自动配置 CircuitBreakerRegistry */
+    @Test
+    void resilience4j_auto_configured() {
+        assertThat(circuitBreakerRegistry).as("resilience4j CircuitBreakerRegistry bean").isNotNull();
+    }
+
+    /** Task #10：springdoc 2.8.6 Boot4 兼容（/v3/api-docs 响应 OpenAPI JSON） */
+    @Test
+    void springdoc_api_docs_responds() {
+        ResponseEntity<String> docs = client.get().uri("/v3/api-docs").retrieve().toEntity(String.class);
+        assertThat(docs.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(docs.getBody()).contains("\"openapi\"");
+    }
+}

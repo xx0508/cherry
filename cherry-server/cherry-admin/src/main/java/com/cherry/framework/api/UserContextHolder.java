@@ -1,0 +1,52 @@
+package com.cherry.framework.api;
+
+import java.util.function.Supplier;
+
+/**
+ * 用户上下文 ThreadLocal 持有器（P1 -> framework-api）。批处理/定时经 {@link #runAsSystem} opt-in
+ * 推送 systemScope，由 CurrentUserProvider 先消费（§3.3）。web 路径 security 提供真实 UserContext。
+ *
+ * <p>虚拟线程下 ThreadLocal 内存放大已知（§14），admin QPS 下通常无碍；关键上下文后续可迁 ScopedValue。
+ * finally 清理防泄漏（§10.1）。
+ */
+public final class UserContextHolder {
+
+    private static final ThreadLocal<UserContext> HOLDER = new ThreadLocal<>();
+
+    private UserContextHolder() {}
+
+    public static UserContext get() {
+        return HOLDER.get();
+    }
+
+    /** 异步传播：捕获当前值（可为 null），§3.3 TaskDecorator */
+    public static UserContext snapshot() {
+        return HOLDER.get();
+    }
+
+    /** 异步传播：在子线程应用捕获值（null 清空），返回原值供 finally 恢复 */
+    public static UserContext apply(UserContext captured) {
+        UserContext prev = HOLDER.get();
+        if (captured != null) {
+            HOLDER.set(captured);
+        } else {
+            HOLDER.remove();
+        }
+        return prev;
+    }
+
+    /** 推送系统作用域执行（跨租户、审计填 SYSTEM_USER_ID、datascope 短路，§3.3/§5.4） */
+    public static <T> T runAsSystem(Supplier<T> action) {
+        UserContext prev = HOLDER.get();
+        HOLDER.set(UserContext.systemScope());
+        try {
+            return action.get();
+        } finally {
+            if (prev != null) {
+                HOLDER.set(prev);
+            } else {
+                HOLDER.remove();
+            }
+        }
+    }
+}
