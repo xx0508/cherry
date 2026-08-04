@@ -449,6 +449,7 @@ cherry-web/src/
 - **覆盖率**：JaCoCo 报告 + 门槛检查。
 - **构建镜像**：多阶段 Dockerfile（构建层 + 运行层，JDK 25 runtime，非 root）。
 - **部署**：触发条件按分支（main -> 发布镜像 tag）；P8 起接 docker-compose 部署示例。
+- **前端 CI**（P6 起）：独立 workflow 或 job 跑 `npm ci`+lint+build（+可选 vitest），与后端 Maven 流水线并行；前端无 CI 门禁则 P6/P7 检查点仅靠人工核验。
 
 ### 12.2 静态分析
 - Spotless 统一代码风格；SpotBugs/ErrorProne 查缺陷；ArchUnit 查架构违规；可选 SonarQube 集成。**ErrorProne + Lombok + Flex APT 共存**：均挂 javac，须在 `annotationProcessorPaths`/`maven-compiler-plugin` 配置中正确排序（Lombok + `lombok-mapstruct-binding` + MapStruct + `mybatis-flex-processor`（生成 `TableDef`）+ ErrorProne，ErrorProne 经 `<annotationProcessorPaths>` 或 `-Xplugin:ErrorProne` 接入），P0 验证 Lombok/MapStruct/Flex-APT/ErrorProne 同编译不冲突（与 §1 处理器排序一并验）。
@@ -487,6 +488,8 @@ cherry-web/src/
 > **P3/P4 序列澄清**：P3 CRUD 查后改代码模式（`selectOneByQuery` 载入 -> `update/delete WHERE id`）P3 落地，但数据范围强制在 P4 `DataScopeDialect` 注册前为惰性--P3 未注册 dialect、`selectOneByQuery` 不注入 dept 条件、越权返回实体（非 null/404）；P4 注册 `forSelectByQuery` 后同一 `selectOneByQuery` 自动经 dialect 注入、越权->null->404 生效（查后改代码不改、dialect 透明接管）。故 P3 检查点只验“查后改代码模式 + 功能权限”，越权->404 留 P4（与 P4 检查点自洽）。
 >
 > **多实例验证边界**：§4.4 多实例撤销时效（kick/登出/refresh ≤5s 跨实例、删 L2 key 即时+L1 TTL 收敛）**P0~P8 不验证**--P8 docker-compose 单实例（单 app 容器）无跨实例场景；多实例 Redis 跨实例正确性**延后至部署期/多实例环境**（或可选 P8+ 多实例冒烟）。P0~P8 覆盖单实例全功能 + Redis 模式单实例下共享缓存路径，不覆盖多实例驱逐传播。
+
+> **CI 门禁相位**（§12.1 流水线按相位开启、非 P0 全开，避空门槛/无产物门阻断早期相位）：P0 基础流水线=build+unit test+静态分析(Spotless/Checkstyle/SpotBugs/ErrorProne+ArchUnit 骨架)+集成测试(Testcontainers)+JaCoCo 报告(**无门槛**)；P4 起 **JaCoCo 覆盖率门槛**生效(§13 P4 检查点)；P8 起 **SCA+镜像构建+部署**(全流水线)；前端 CI(P6)见 §12.1。**缺口补强**：(a) **SCA 时序**：SCA 延至 P8 则 P2-P7 引入依赖(Bucket4j/Redis/Caffeine)漏洞至 P8 才扫、滞后，宜自 P1/P2 deps 锁定即开 SCA job(不阻断、仅报告/告警)；(b) P0 检查点(`/actuator/health` UP)为本地运行期核验、非 CI 门(或以 `@SpringBootTest` 集成测试探 health 兜底)；(c) §12.3 prod 种子密码启动检查为运行期拒启、宜补 CI 测试(prod profile+种子哈希存在->拒启)覆盖。
 
 ---
 
