@@ -6,6 +6,7 @@ import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.time.Duration;
+import java.util.List;
 
 /**
  * 安全配置（§6.2/§6.3，{@code cherry.security.*}）。
@@ -81,6 +82,16 @@ public class CherrySecurityProperties {
         private BucketSpec captcha = new BucketSpec(20, 20, Duration.ofMinutes(1));
         /** /auth/refresh 限流（防重放 DoS 削峰，§6.3） */
         private BucketSpec refresh = new BucketSpec(20, 20, Duration.ofMinutes(1));
+
+        /**
+         * 可信代理 IP 白名单（§6.3，防 X-Forwarded-For 伪造绕过限流）。
+         * 仅当 TCP {@code remoteAddr} 命中此白名单**或**为 loopback 时，才采信 {@code X-Forwarded-For}
+         * （取右起首个非可信 IP = 反代追加的真实 peer；左首客户端可伪造值弃之）。
+         * 否则一律用 {@code remoteAddr}、忽略 XFF（默认直连部署即此态，伪造无从绕过）。
+         * 默认空；反代后填代理 IP（如 nginx 所在机 IP）。**精确匹配、不支持 CIDR**（动态 Pod 网段场景
+         * 建议改用 Spring {@code server.forward-headers-strategy} + ForwardedHeaderFilter）。
+         */
+        private List<String> trustedProxies = List.of();
     }
 
     /** Bucket4j 令牌桶配额：capacity=桶容量、refillTokens=每 refillPeriod 补充令牌数 */
