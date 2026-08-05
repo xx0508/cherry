@@ -21,5 +21,6 @@
         <module>cherry-framework-core</module>
         <module>cherry-framework-cache</module>
         <module>cherry-framework-web</module>
+        <module>cherry-framework-security</module>
     </modules>
 </project>

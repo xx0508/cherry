@@ -1,0 +1,163 @@
+package com.cherry.session;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
+
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * P2a 检查点测试（§13 P2 检查点）：token 机制全链路走通。
+ *
+ * <p>断言：登录签发 -> 受保护接口 200 -> 无 token 401 -> 失效 token 401 -> 刷新（旧 access 即失效）->
+ * 登出 -> 踢人即失效。dev profile + 真实 MySQL（V1+V2 Flyway）+ caffeine 缓存。
+ *
+ * <p>运行：
+ * <pre>{@code
+ * DB_PASSWORD=123456 mvn -f cherry-server/cherry-admin/pom.xml test \
+ *   -Dtest=CherrySessionFlowTest -DargLine='-Dcherry.test.realmysql=true' -Djacoco.skip=true
+ * }</pre>
+ * 无 {@code cherry.test.realmysql=true} 自动 skip（不阻断常规 build）。
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("dev")
+@EnabledIfSystemProperty(named = "cherry.test.realmysql", matches = "true")
+class CherrySessionFlowTest {
+
+    @LocalServerPort
+    int port;
+
+    private RestClient client;
+
+    @BeforeEach
+    void setUp() {
+        client = RestClient.builder().baseUrl("http://localhost:" + port).build();
+    }
+
+    @Test
+    void token_lifecycle_checkpoint() {
+        // (1) 登录签发：access 入 body、refresh 入 httpOnly cookie
+        ResponseEntity<Map> login = postBody("/auth/login",
+                new StubAuthController.LoginRequest("admin", "admin123"), null, null);
+        assertThat(login.getStatusCode()).isEqualTo(HttpStatus.OK);
+        String accessToken = (String) login.getBody().get("accessToken");
+        assertThat(accessToken).as("access token 签发").isNotBlank();
+        String refreshCookie = extractRefreshCookie(login);
+        assertThat(refreshCookie).as("refresh cookie 下发").isNotBlank();
+
+        // (2) 受保护接口 200（Bearer 命中 auth:token 缓存 -> SecurityContext 建立）
+        ResponseEntity<Map> me = get("/system/me", accessToken, null);
+        assertThat(me.getStatusCode()).isEqualTo(HttpStatus.OK);
+        long adminId = ((Number) me.getBody().get("userId")).longValue();
+        assertThat(adminId).isEqualTo(2L);
+        assertThat(me.getBody().get("username")).isEqualTo("admin");
+
+        // (3) 无 token -> 401（内网链 authenticated 缺认证 -> entry point）
+        assertThat(get("/system/me", null, null).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+
+        // (4) 无效 token -> 401（validateToken -> DB 未找到 -> Invalid(NOT_FOUND) -> 不建 SecurityContext）
+        assertThat(get("/system/me", "garbage-token", null).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+
+        // (5) 刷新：refresh cookie -> 新 access 对；旧 access 撤销 + 旧 refresh CAS 置 used=1
+        ResponseEntity<Map> refresh = postNoBody("/auth/refresh", null, refreshCookie);
+        assertThat(refresh.getStatusCode()).isEqualTo(HttpStatus.OK);
+        String newAccessToken = (String) refresh.getBody().get("accessToken");
+        assertThat(newAccessToken).as("刷新签发新 access").isNotEqualTo(accessToken);
+        assertThat(extractRefreshCookie(refresh)).as("刷新滚动新 refresh cookie").isNotEqualTo(refreshCookie);
+
+        // (6) 旧 access 已撤销 -> 401（refresh 撤销 old token + 驱逐缓存 -> miss -> DB revoked=1）
+        assertThat(get("/system/me", accessToken, null).getStatusCode())
+                .as("旧 access 刷新后即失效（§4.2 仅本设备）").isEqualTo(HttpStatus.UNAUTHORIZED);
+
+        // (7) 新 access 200
+        assertThat(get("/system/me", newAccessToken, null).getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        // (8) 登出
+        assertThat(postNoBody("/auth/logout", newAccessToken, null).getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        // (9) 登出后 -> 401（logout 撤销 token + 驱逐缓存 -> miss -> DB revoked=1）
+        assertThat(get("/system/me", newAccessToken, null).getStatusCode())
+                .as("登出后 token 即失效").isEqualTo(HttpStatus.UNAUTHORIZED);
+
+        // (10) 踢人即失效：重新登录 -> 自踢 -> token 立即 401（DB revoke all + 驱逐枚举）
+        ResponseEntity<Map> login2 = postBody("/auth/login",
+                new StubAuthController.LoginRequest("admin", "admin123"), null, null);
+        String kickedToken = (String) login2.getBody().get("accessToken");
+        assertThat(get("/system/me", kickedToken, null).getStatusCode())
+                .as("踢前 token 有效").isEqualTo(HttpStatus.OK);
+        assertThat(postNoBody("/auth/kick?userId=" + adminId, kickedToken, null).getStatusCode())
+                .as("踢人 200").isEqualTo(HttpStatus.OK);
+        assertThat(get("/system/me", kickedToken, null).getStatusCode())
+                .as("踢人后 token 即失效（§4.2 全踢）").isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    // ---------------- helpers ----------------
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private ResponseEntity<Map> get(String path, String bearer, String cookie) {
+        try {
+            return client.get().uri(path)
+                    .headers(h -> applyHeaders(h, bearer, cookie))
+                    .retrieve().toEntity(Map.class);
+        } catch (RestClientResponseException e) {
+            return ResponseEntity.status(e.getStatusCode()).build();
+        }
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private ResponseEntity<Map> postBody(String path, Object body, String bearer, String cookie) {
+        try {
+            return client.post().uri(path)
+                    .headers(h -> applyHeaders(h, bearer, cookie))
+                    .body(body)
+                    .retrieve().toEntity(Map.class);
+        } catch (RestClientResponseException e) {
+            return ResponseEntity.status(e.getStatusCode()).build();
+        }
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private ResponseEntity<Map> postNoBody(String path, String bearer, String cookie) {
+        try {
+            return client.post().uri(path)
+                    .headers(h -> applyHeaders(h, bearer, cookie))
+                    .retrieve().toEntity(Map.class);
+        } catch (RestClientResponseException e) {
+            return ResponseEntity.status(e.getStatusCode()).build();
+        }
+    }
+
+    private void applyHeaders(HttpHeaders h, String bearer, String cookie) {
+        if (bearer != null) {
+            h.setBearerAuth(bearer);
+        }
+        if (cookie != null) {
+            h.set(HttpHeaders.COOKIE, StubAuthController.REFRESH_COOKIE + "=" + cookie);
+        }
+    }
+
+    private String extractRefreshCookie(ResponseEntity<?> resp) {
+        List<String> setCookies = resp.getHeaders().get(HttpHeaders.SET_COOKIE);
+        if (setCookies == null) {
+            return null;
+        }
+        String prefix = StubAuthController.REFRESH_COOKIE + "=";
+        for (String c : setCookies) {
+            if (c.startsWith(prefix)) {
+                return c.substring(prefix.length()).split(";")[0];
+            }
+        }
+        return null;
+    }
+}

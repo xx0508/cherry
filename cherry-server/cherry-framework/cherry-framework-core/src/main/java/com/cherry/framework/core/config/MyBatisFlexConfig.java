@@ -6,7 +6,9 @@ import com.cherry.framework.core.audit.AuditInsertListener;
 import com.cherry.framework.core.audit.AuditUpdateListener;
 import com.cherry.framework.core.entity.BaseAuditEntity;
 import com.cherry.framework.core.entity.BaseEntity;
+import com.cherry.framework.core.entity.BaseTenantEntity;
 import com.cherry.framework.core.tenant.FlexTenantFactory;
+import com.cherry.framework.core.tenant.TenantGuardInsertListener;
 import com.mybatisflex.core.FlexGlobalConfig;
 import com.mybatisflex.core.tenant.TenantManager;
 import com.mybatisflex.spring.boot.MyBatisFlexCustomizer;
@@ -18,6 +20,8 @@ import org.springframework.context.annotation.Configuration;
  *   <li>注册租户工厂（TenantManager 全局静态）：FlexTenantFactory 委托 TenantProvider，
  *       SELECT/UPDATE/DELETE 追加 WHERE tenant_id=?/IN、空数组不加、INSERT 覆写 null tenant_id（§3.3）。</li>
  *   <li>注册审计 listener 到 BaseEntity + BaseAuditEntity（双注册，§5.1）。</li>
+ *   <li>注册租户哨兵 INSERT 拦截到 BaseTenantEntity + BaseAuditEntity（P2 硬化，§3.3）：
+ *       无租户上下文裸 INSERT -> tenant_id=NONE -> 抛 TenantContextRequiredException，防孤儿脏写。</li>
  * </ol>
  * 不调 globalConfig.setTenantColumn：逐实体依赖 @Column(tenantId=true) 标记，
  * 避免共享表（sys_dict_type/sys_config extends BaseEntity 无 tenant_id）被误加 WHERE tenant_id 导致 SQL 错（§3.3）。
@@ -43,5 +47,9 @@ public class MyBatisFlexConfig implements MyBatisFlexCustomizer {
         AuditUpdateListener updateListener = new AuditUpdateListener(currentUserProvider);
         globalConfig.registerInsertListener(insertListener, BaseEntity.class, BaseAuditEntity.class);
         globalConfig.registerUpdateListener(updateListener, BaseEntity.class, BaseAuditEntity.class);
+
+        // (3) 租户哨兵 INSERT 拦截：tenant-aware 实体裸 INSERT（tenant_id=NONE/null）抛错，防孤儿（§3.3 P2 硬化）
+        TenantGuardInsertListener tenantGuard = new TenantGuardInsertListener();
+        globalConfig.registerInsertListener(tenantGuard, BaseTenantEntity.class, BaseAuditEntity.class);
     }
 }

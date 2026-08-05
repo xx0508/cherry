@@ -71,6 +71,11 @@
                 <version>${project.version}</version>
             </dependency>
             <dependency>
+                <groupId>com.cherry</groupId>
+                <artifactId>cherry-framework-security</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
                 <groupId>com.mybatis-flex</groupId>
                 <artifactId>mybatis-flex-spring-boot4-starter</artifactId>
                 <version>${mybatis-flex.version}</version>

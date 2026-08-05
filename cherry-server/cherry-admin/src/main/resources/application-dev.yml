@@ -18,6 +18,13 @@ mybatis-flex:
   global-config:
     print-banner: false
 
+# §6.2/§6.3 安全配置（CherrySecurityProperties；密钥走 env 不入此，§10.2）
+# access/refresh TTL 显式可见可调；platform-tenant-id / super-admin-role-key 默认 1/admin（V1__init 种子匹配）
+cherry:
+  security:
+    access-token-ttl: 2h
+    refresh-token-ttl: 7d
+
 logging:
   level:
     com.cherry.spike: debug   # spike mapper SQL（dev 可见 tenant_id/dept_id 注入）

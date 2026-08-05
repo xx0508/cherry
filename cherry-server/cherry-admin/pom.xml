@@ -28,6 +28,11 @@
             <groupId>com.cherry</groupId>
             <artifactId>cherry-framework-web</artifactId>
         </dependency>
+        <!-- P2：会话/鉴权地基（TokenService/TokenAuthFilter/双过滤链/SecurityCurrentUserProvider/SecurityTenantProvider） -->
+        <dependency>
+            <groupId>com.cherry</groupId>
+            <artifactId>cherry-framework-security</artifactId>
+        </dependency>
 
         <dependency>
             <groupId>org.springframework.boot</groupId>

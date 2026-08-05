@@ -73,6 +73,61 @@ abstract class AbstractCherrySchemaTest {
         }
     }
 
+    // ---- V2__session（§4.2）：sys_token / sys_refresh_token ----
+
+    @Test
+    void flyway_v2_session_applied() {
+        Integer cnt = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1 AND type = 'SQL' AND version = '2'",
+                Integer.class);
+        assertThat(cnt).as("V2__session 已成功应用").isGreaterThanOrEqualTo(1);
+    }
+
+    @Test
+    void session_tables_created() {
+        for (String t : List.of("sys_token", "sys_refresh_token")) {
+            assertThat(tableExists(t)).as("会话表 %s 已建成（V2__session，§4.2）", t).isTrue();
+        }
+    }
+
+    @Test
+    void session_tables_have_tenant_id_not_null() {
+        for (String t : List.of("sys_token", "sys_refresh_token")) {
+            assertThat(columnExists(t, "tenant_id"))
+                    .as("会话表 %s 含 tenant_id 列（BaseAuditEntity，§4.2/§5.1）", t).isTrue();
+            assertThat(isNullable(t, "tenant_id"))
+                    .as("会话表 %s.tenant_id NOT NULL（Flex insert 覆写、guard 哨兵校验，§4.2）", t).isFalse();
+        }
+    }
+
+    @Test
+    void session_tables_audit_not_null_and_no_softdelete() {
+        for (String t : List.of("sys_token", "sys_refresh_token")) {
+            // BaseAuditEntity：仅 create_by/create_time（写一次读多、无 update_by，§5.1）
+            for (String c : List.of("create_by", "create_time")) {
+                assertThat(isNullable(t, c))
+                        .as("%s.%s NOT NULL（审计 listener 填，§5.1）", t, c).isFalse();
+            }
+            // 无 deleted/version（不走软删/乐观锁、按期物理清理，§5.1）
+            assertThat(columnExists(t, "deleted"))
+                    .as("会话表 %s 无 deleted 列（BaseAuditEntity 不走软删，§5.1）", t).isFalse();
+            assertThat(columnExists(t, "version"))
+                    .as("会话表 %s 无 version 列（BaseAuditEntity 无乐观锁，§5.1）", t).isFalse();
+        }
+    }
+
+    @Test
+    void sys_token_has_revoked_default_and_indexes() {
+        assertThat(columnExists("sys_token", "revoked")).as("sys_token.revoked 撤销位（§4.2）").isTrue();
+        assertThat(jdbc.queryForObject(
+                "SELECT COLUMN_DEFAULT FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_token' AND COLUMN_NAME = 'revoked'",
+                String.class)).as("sys_token.revoked DEFAULT 0（有效，§4.2）").contains("0");
+        // 索引存在性（user_id kick 枚举 / refresh_id 反查 / expires_at 期清理，§4.2）
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_token' AND INDEX_NAME = 'idx_token_user'",
+                Integer.class)).as("idx_token_user（kick by user_id，§4.2）").isGreaterThan(0);
+    }
+
     // ---- 种子 ----
 
     @Test

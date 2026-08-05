@@ -14,6 +14,13 @@ spring:
     datatype:
       datetime:
         WRITE_DATES_AS_TIMESTAMPS: false
+  # §4.1 缓存模式：caffeine(L1 默认) / redis(L2 复合 P2b) / none(prod 禁用)。framework-cache 自管 CacheManager。
+  cache:
+    type: ${CHERRY_CACHE_TYPE:caffeine}
+  # §4.1 排除 Boot CacheAutoConfiguration（framework-cache 的 CherryCacheConfig 提供 CacheManager，always-live）
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.cache.CacheAutoConfiguration
 
 server:
   port: 8080

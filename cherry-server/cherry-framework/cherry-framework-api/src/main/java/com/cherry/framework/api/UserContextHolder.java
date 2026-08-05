@@ -19,6 +19,20 @@ public final class UserContextHolder {
         return HOLDER.get();
     }
 
+    /**
+     * web 路径推送当前用户上下文（{@code TokenAuthFilter} 解析 Bearer 命中后调用，
+     * finally 须配 {@link #clear()} 防 ThreadLocal 泄漏，§3.3/§10.1）。
+     * 批处理/定时仍走 {@link #runAsSystem}，勿裸用 set。
+     */
+    public static void set(UserContext userContext) {
+        HOLDER.set(userContext);
+    }
+
+    /** web 路径清当前用户上下文（{@code TokenAuthFilter} finally，防虚拟线程 ThreadLocal 泄漏，§10.1） */
+    public static void clear() {
+        HOLDER.remove();
+    }
+
     /** 异步传播：捕获当前值（可为 null），§3.3 TaskDecorator */
     public static UserContext snapshot() {
         return HOLDER.get();

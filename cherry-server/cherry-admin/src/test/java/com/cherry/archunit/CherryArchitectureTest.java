@@ -70,6 +70,25 @@ class CherryArchitectureTest {
                             "com.cherry.framework.cache..")
                     .because("framework-web 仅依赖 framework-api/common（§3.1 DAG：web -> api, common）");
 
+    /** framework-security 仅依赖 framework-api/core/common + spring-security（§3.1 DAG；不反向依赖 cache/web/openapi/business）。
+     *  唯一回桥 cherry-system 是 LoginUserLoadPort（端口、非直接依赖），§3.3。 */
+    @ArchTest
+    static final ArchRule security_dep_boundary =
+            noClasses().that().resideInAPackage("com.cherry.framework.security..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "com.cherry.framework.cache..",
+                            "com.cherry.framework.web..",
+                            "com.cherry.framework.openapi..",
+                            "com.cherry.system..")
+                    .because("framework-security -> framework-api/core/common（§3.1 DAG），不反向依赖 cache/web/openapi/business（system 仅供 LoginUserLoadPort 端口回桥，§3.3）");
+
+    /** framework-core 不反向依赖 framework-security（§3.1 DAG：security -> core 单向；core 经端口取用户，§3.3） */
+    @ArchTest
+    static final ArchRule core_does_not_depend_on_security =
+            noClasses().that().resideInAPackage("com.cherry.framework.core..")
+                    .should().dependOnClassesThat().resideInAnyPackage("com.cherry.framework.security..")
+                    .because("framework-core 不反向依赖 framework-security（§3.1 DAG：security -> core 单向；core 经 CurrentUserProvider/TenantProvider/LoginUserLoadPort 端口取用户，§3.3）");
+
     /** 顶层包无循环依赖（§3.1 DAG 无环；定向规则已锁模块间无反向，本规则为兜底）。 */
     @ArchTest
     static final ArchRule no_cycles =

@@ -1,0 +1,74 @@
+package com.cherry.framework.security.web;
+
+import com.cherry.framework.api.UserSessionPort;
+import com.cherry.framework.security.CherrySecurityProperties;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
+
+/**
+ * 双 SecurityFilterChain（§6.1/§6.3）：
+ * <ul>
+ *   <li>内网链 {@code @Order(1)}：matcher /auth/**, /system/**, /monitor/**；挂 {@link TokenAuthFilter}；
+ *       /auth/login, /auth/captcha, /auth/refresh permitAll，其余 authenticated；401/403 JSON。</li>
+ *   <li>catch-all 链 {@code @Order(LOWEST_PRECEDENCE)}：matcher /**；actuator/error/docs permitAll，其余 denyAll（deny-by-default）。</li>
+ * </ul>
+ *
+ * <p>无状态：CSRF disable（Bearer；refresh cookie 以 SameSite=STRICT 缓解 CSRF，P2b 再硬化）、STATELESS。
+ * 超管短路（§6.2）属授权层、P2b @PreAuthorize 落地；P2a 内网链仅 authenticated。
+ */
+@Configuration
+@EnableWebSecurity
+@EnableConfigurationProperties(CherrySecurityProperties.class)
+public class SecurityConfig {
+
+    /** 内网链：token 认证 + 授权（P2b 加 @PreAuthorize） */
+    @Bean
+    @org.springframework.core.annotation.Order(1)
+    public SecurityFilterChain intranetChain(HttpSecurity http, UserSessionPort userSessionPort) throws Exception {
+        http
+            .securityMatcher("/auth/**", "/system/**", "/monitor/**")
+            .csrf(csrf -> csrf.disable())
+            .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .addFilterBefore(new TokenAuthFilter(userSessionPort), AuthorizationFilter.class)
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/auth/login", "/auth/captcha", "/auth/refresh").permitAll()
+                .anyRequest().authenticated()
+            )
+            .exceptionHandling(eh -> eh
+                .authenticationEntryPoint((req, resp, ex) -> writeJson(resp, HttpStatus.UNAUTHORIZED, 401, "未认证或 token 失效"))
+                .accessDeniedHandler((req, resp, ex) -> writeJson(resp, HttpStatus.FORBIDDEN, 403, "无权限"))
+            );
+        return http.build();
+    }
+
+    /** catch-all 链：deny-by-default（actuator/error/docs 放行；余 denyAll，§6.1） */
+    @Bean
+    @org.springframework.core.annotation.Order(Ordered.LOWEST_PRECEDENCE)
+    public SecurityFilterChain catchAllChain(HttpSecurity http) throws Exception {
+        http
+            .securityMatcher("/**")
+            .csrf(csrf -> csrf.disable())
+            .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/actuator/**", "/error", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                .anyRequest().denyAll()
+            );
+        return http.build();
+    }
+
+    private void writeJson(jakarta.servlet.http.HttpServletResponse resp, HttpStatus status, int code, String msg) throws java.io.IOException {
+        resp.setStatus(status.value());
+        resp.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        resp.setCharacterEncoding("UTF-8");
+        resp.getWriter().write("{\"code\":" + code + ",\"msg\":\"" + msg + "\"}");
+    }
+}
