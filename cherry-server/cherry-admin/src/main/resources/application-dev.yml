@@ -13,6 +13,22 @@ spring:
     enabled: true
     locations: classpath:db/migration
     baseline-on-migrate: true   # 非 Flyway 历史库兜底（dev 复用已有库时）
+  # §4.1/§4.3 redis 缓存模式 + 分布式限流（P2b-2）：spring.cache.type=redis 时 CompositeTokenCache /
+  # CherryRedisCacheManager / LettuceBasedProxyManager 激活。dev redis（192.168.100.109:6379 需鉴权，
+  # 密码仅经 REDIS_PASSWORD env 提供，零硬编码）；prod 走 REDIS_HOST/REDIS_PORT/REDIS_PASSWORD env（§10.2）。
+  # caffeine 默认模式下 RedisAutoConfiguration 仍装配 LettuceConnectionFactory（lazy、未用、无害）。
+  data:
+    redis:
+      host: ${REDIS_HOST:192.168.100.109}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      lettuce:
+        pool:
+          enabled: true            # VT 友好：连接池显式开启（避虚拟线程长驻独占裸连接）
+          max-active: 16
+          max-idle: 8
+          min-idle: 2
+          max-wait: 2s             # 抢连接限时、防 VT 无限驻留阻塞
 
 mybatis-flex:
   global-config:

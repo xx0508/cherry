@@ -42,7 +42,32 @@
             <scope>provided</scope>
         </dependency>
         <!-- spring-data-redis（reverse-index RedisTemplate）：P2b redis 模式落地时引（optional 保 Redis 可选，§4.2 类级隔离）；P2a caffeine 无此依赖 -->
-        <!-- Lombok -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <!-- §4.3 redis 分布式限流（LettuceBasedProxyManager+RedisBucketRateLimiter）。原 PLAN 归 framework-cache，
+             因 framework-cache -> common 无法见 framework-core RateLimiter 端口，移至此（已依赖 framework-core+redis）。
+             core 经 framework-core 传递可见（BucketConfiguration/Bucket 类型）；此处仅锁 lettuce+redis-common。 -->
+        <dependency>
+            <groupId>com.bucket4j</groupId>
+            <artifactId>bucket4j_jdk17-lettuce</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>com.bucket4j</groupId>
+            <artifactId>bucket4j_jdk17-redis-common</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <!-- §4.2 CompositeTokenCache L2 序列化（TokenResult sealed -> Jackson 3 @JsonTypeInfo+@JsonSubTypes mixin）。
+             Boot 4.1 BOM 管 jackson-databind 3.1.4（tools.jackson）；annotations 仍 com.fasterxml.jackson.annotation
+             包（Jackson 2/3 共享）；java.time 内建于 databind（ext/javatime），无需 jsr310 模块。 -->
+        <dependency>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <optional>true</optional>
+        </dependency>
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>

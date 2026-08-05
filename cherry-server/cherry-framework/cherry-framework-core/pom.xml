@@ -36,6 +36,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter</artifactId>
         </dependency>
+        <!-- §4.3 限流本地桶（LocalBucketRateLimiter；Redis 桶归 framework-security redis 模式）：RateLimiter 端口+本地实现同在此模块 -->
+        <dependency>
+            <groupId>com.bucket4j</groupId>
+            <artifactId>bucket4j_jdk17-core</artifactId>
+        </dependency>
         <!-- Lombok（@Data/@EqualsAndHashCode on BaseEntity 体系） -->
         <dependency>
             <groupId>org.projectlombok</groupId>

@@ -35,6 +35,9 @@ class ApplicationSmokeTest {
         r.add("spring.datasource.driver-class-name", () -> "org.h2.Driver");
         r.add("spring.datasource.hikari.connection-init-sql", () -> "SELECT 1");  // H2 不认 SET time_zone（dev MySQL 专用），smoke 覆盖为 no-op
         r.add("spring.flyway.enabled", () -> "false");   // smoke 不验迁移（Testcontainers 验真 MySQL 迁移）
+        // smoke 无 infra（H2）：redis 健康指示器在 caffeine 模式下 ping dev 配置的 redis（无 REDIS_PASSWORD -> NOAUTH -> DOWN），
+        // 拖垮整体 /actuator/health UP 断言；smoke 不验 redis（springdoc/tracing/resilience4j 三库 auto-config），关其健康指示器。
+        r.add("management.health.redis.enabled", () -> "false");
     }
 
     @LocalServerPort

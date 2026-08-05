@@ -34,6 +34,34 @@
             <artifactId>cherry-framework-security</artifactId>
         </dependency>
 
+        <!-- §4.1/§4.3 redis 缓存模式 + 分布式限流：admin 非引使 framework-security/framework-cache 的 optional redis 依赖
+             在运行期生效（spring.cache.type=redis 时 CompositeTokenCache/RedisCacheManager/LettuceBasedProxyManager 激活）；
+             caffeine 默认模式下 RedisAutoConfiguration 仍装配 LettuceConnectionFactory（lazy、未用、无害），
+             CherryRateLimitRedisConfiguration 经 @ConditionalOnProperty(redis) 不加载（bucket4j jar 在场但未用、无害）。 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+        <!-- §4.3 分布式限流（redis 模式）：bucket4j-lettuce（Lettuce CAS ProxyManager）+ redis-common（bucket4j redis 公共）。
+             framework-security 声明为 optional（编译期可见、不强制 caffeine-only 消费者）；admin 作 redis 模式装配壳非引使运行期生效。
+             bucket4j-core 经 framework-core（非 optional）传递；lettuce-core 经 spring-boot-starter-data-redis 传递。
+             版本由父 POM depMgmt 管（bucket4j.version=8.19.0）。 -->
+        <dependency>
+            <groupId>com.bucket4j</groupId>
+            <artifactId>bucket4j_jdk17-lettuce</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.bucket4j</groupId>
+            <artifactId>bucket4j_jdk17-redis-common</artifactId>
+        </dependency>
+        <!-- §4.3 lettuce 连接池：spring.data.redis.lettuce.pool.enabled=true 需 commons-pool2
+             （lettuce pooling 经 GenericObjectPool；缺则 redisConnectionFactoryVirtualThreads NoClassDefFoundError）。
+             Boot BOM 管版本。 -->
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-pool2</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>

@@ -1,6 +1,7 @@
 package com.cherry.framework.security.web;
 
 import com.cherry.framework.api.UserSessionPort;
+import com.cherry.framework.core.ratelimit.RateLimiter;
 import com.cherry.framework.security.CherrySecurityProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -18,8 +19,8 @@ import org.springframework.security.web.access.intercept.AuthorizationFilter;
 /**
  * 双 SecurityFilterChain（§6.1/§6.3）：
  * <ul>
- *   <li>内网链 {@code @Order(1)}：matcher /auth/**, /system/**, /monitor/**；挂 {@link TokenAuthFilter}；
- *       /auth/login, /auth/captcha, /auth/refresh permitAll，其余 authenticated；401/403 JSON。</li>
+ *   <li>内网链 {@code @Order(1)}：matcher /auth/**, /system/**, /monitor/**；挂 {@link RateLimitFilter}（先、per-IP 限流）
+ *       + {@link TokenAuthFilter}；/auth/login, /auth/captcha, /auth/refresh permitAll，其余 authenticated；401/403/429 JSON。</li>
  *   <li>catch-all 链 {@code @Order(LOWEST_PRECEDENCE)}：matcher /**；actuator/error/docs permitAll，其余 denyAll（deny-by-default）。</li>
  * </ul>
  *
@@ -35,12 +36,15 @@ public class SecurityConfig {
     /** 内网链：token 认证 + 授权（P2b 加 @PreAuthorize） */
     @Bean
     @org.springframework.core.annotation.Order(1)
-    public SecurityFilterChain intranetChain(HttpSecurity http, UserSessionPort userSessionPort) throws Exception {
+    public SecurityFilterChain intranetChain(HttpSecurity http, UserSessionPort userSessionPort,
+                                             RateLimiter rateLimiter, CherrySecurityProperties properties) throws Exception {
         http
             .securityMatcher("/auth/**", "/system/**", "/monitor/**")
             .csrf(csrf -> csrf.disable())
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .addFilterBefore(new TokenAuthFilter(userSessionPort), AuthorizationFilter.class)
+            // 限流先于认证（§6.3 P2b-2）：/auth/login|captcha|refresh per-IP 令牌桶，超限 429、loopback 豁免
+            .addFilterBefore(new RateLimitFilter(rateLimiter, properties.getRateLimit()), TokenAuthFilter.class)
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/auth/login", "/auth/captcha", "/auth/refresh").permitAll()
                 .anyRequest().authenticated()

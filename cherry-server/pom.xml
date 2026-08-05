@@ -38,6 +38,8 @@
         <springdoc.version>2.8.6</springdoc.version>
         <resilience4j.version>2.3.0</resilience4j.version>
         <archunit.version>1.4.1</archunit.version>
+        <!-- Bucket4j 8.19.0（§4.3 限流；不在 Boot 4.1 BOM，父 pom 显式锁定三件套：core 本地桶 / redis-common+lettuce 分布式桶） -->
+        <bucket4j.version>8.19.0</bucket4j.version>
         <!-- JaCoCo：Boot 4.1 BOM 不再管理（4.x 移除），显式锁定；0.8.13 最新，JDK25 字节码(v69) 实跑核对 -->
         <jacoco.version>0.8.13</jacoco.version>
     </properties>
@@ -119,6 +121,23 @@
                 <groupId>com.tngtech.archunit</groupId>
                 <artifactId>archunit-junit5</artifactId>
                 <version>${archunit.version}</version>
+            </dependency>
+            <!-- Bucket4j 8.19.0 三件套（§4.3 限流，Boot BOM 不管，父 pom 锁定）：core 本地桶（framework-core） /
+                 redis-common+lettuce 分布式桶（framework-security redis 模式，经 Lettuce StatefulRedisConnection） -->
+            <dependency>
+                <groupId>com.bucket4j</groupId>
+                <artifactId>bucket4j_jdk17-core</artifactId>
+                <version>${bucket4j.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.bucket4j</groupId>
+                <artifactId>bucket4j_jdk17-redis-common</artifactId>
+                <version>${bucket4j.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.bucket4j</groupId>
+                <artifactId>bucket4j_jdk17-lettuce</artifactId>
+                <version>${bucket4j.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
