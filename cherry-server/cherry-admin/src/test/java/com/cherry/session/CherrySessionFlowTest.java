@@ -49,7 +49,7 @@ class CherrySessionFlowTest {
     void token_lifecycle_checkpoint() {
         // (1) 登录签发：access 入 body、refresh 入 httpOnly cookie
         ResponseEntity<Map> login = postBody("/auth/login",
-                new StubAuthController.LoginRequest("admin", "admin123"), null, null);
+                new StubAuthController.LoginRequest("admin", "admin123", null, null), null, null);
         assertThat(login.getStatusCode()).isEqualTo(HttpStatus.OK);
         String accessToken = (String) login.getBody().get("accessToken");
         assertThat(accessToken).as("access token 签发").isNotBlank();
@@ -92,7 +92,7 @@ class CherrySessionFlowTest {
 
         // (10) 踢人即失效：重新登录 -> 自踢 -> token 立即 401（DB revoke all + 驱逐枚举）
         ResponseEntity<Map> login2 = postBody("/auth/login",
-                new StubAuthController.LoginRequest("admin", "admin123"), null, null);
+                new StubAuthController.LoginRequest("admin", "admin123", null, null), null, null);
         String kickedToken = (String) login2.getBody().get("accessToken");
         assertThat(get("/system/me", kickedToken, null).getStatusCode())
                 .as("踢前 token 有效").isEqualTo(HttpStatus.OK);

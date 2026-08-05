@@ -69,6 +69,24 @@ public class TokenStore {
                 .toList();
     }
 
+    /** 该用户活跃 token 数（revoked=0；会话上限校验，§6.2；须 runCrossTenant） */
+    public long countActiveTokensByUser(Long userId) {
+        return tokenMapper.selectCountByQuery(
+                QueryWrapper.create()
+                        .where(SYS_TOKEN.USER_ID.eq(userId))
+                        .and(SYS_TOKEN.REVOKED.eq(0)));
+    }
+
+    /** 该用户最早活跃 token（revoked=0 ORDER BY create_time ASC LIMIT 1；KICK_OLDEST 踢人目标，§6.2；须 runCrossTenant） */
+    public SysToken findOldestActiveTokenByUser(Long userId) {
+        return tokenMapper.selectOneByQuery(
+                QueryWrapper.create()
+                        .where(SYS_TOKEN.USER_ID.eq(userId))
+                        .and(SYS_TOKEN.REVOKED.eq(0))
+                        .orderBy(SYS_TOKEN.CREATE_TIME.asc())
+                        .limit(1));
+    }
+
     // ---- mutations（跨租户须 runCrossTenant）----
 
     /** per-token 撤销（登出/refresh 轮换，{@code revoked=1 WHERE token_id=?}） */

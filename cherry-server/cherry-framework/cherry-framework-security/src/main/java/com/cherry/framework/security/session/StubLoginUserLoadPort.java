@@ -26,7 +26,21 @@ public class StubLoginUserLoadPort implements LoginUserLoadPort {
 
     @Override
     public UserContext loadByUserId(Long userId) {
-        // P2a 占位：任何 userId 一律回填平台超管（仅 admin 账号可用，§5.3 种子）
+        // P2b stub：admin(2)=平台超管 / user(3)=普通用户(perms={test:perm}，验 @pms 放行/拒绝)。P3 真实 join 替换。
+        if (userId != null && userId == 3L) {
+            return new UserContext(
+                    userId,
+                    properties.getPlatformTenantId(),
+                    "user",
+                    null,
+                    Set.of(),
+                    UserContext.DATA_SCOPE_ALL,
+                    Set.of("user"),
+                    Set.of("test:perm"),
+                    false
+            );
+        }
+        // P2a 占位：其余 userId 一律回填平台超管（仅 admin 账号可用，§5.3 种子）
         return new UserContext(
                 userId,
                 properties.getPlatformTenantId(),

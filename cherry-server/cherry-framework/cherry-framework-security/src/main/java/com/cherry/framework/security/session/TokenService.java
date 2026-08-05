@@ -70,6 +70,10 @@ public class TokenService implements UserSessionPort {
             throw new IllegalArgumentException("login UserContext 缺 tenantId（§3.3）");
         }
 
+        // §6.2 会话上限：超限时 KICK_OLDEST 踢最老会话 / REJECT_NEW 拒登（best-effort count+kick，无分布式锁；
+        // caffeine 模式接受 count/insert 间并发竞态，redis 模式 P2b-2 经 Lua 收紧）
+        enforceConcurrentSessionLimit(userId);
+
         Instant now = Instant.now();
         Instant expiresAt = now.plus(properties.getAccessTokenTtl());
         Instant refreshExpiresAt = now.plus(properties.getRefreshTokenTtl());
@@ -111,6 +115,46 @@ public class TokenService implements UserSessionPort {
             idx.addToken(userId, tokenId);   // 发新对前完成保 kick 可枚举（§4.2）
         }
         return new TokenPair(tokenId, refreshId, expiresAt);
+    }
+
+    /**
+     * §6.2 并发会话上限校验：活跃 token 数 >= {@code concurrentSessionLimit} 时按 {@code concurrentSessionPolicy} 处置。
+     * <ul><li>KICK_OLDEST（默认）：撤销最老活跃 token（含其 refresh）+ evict + SREM，后续正常签发新 token。</li>
+     *   <li>REJECT_NEW：抛 {@link ConcurrentSessionLimitException} 拒登（调方映射 409）。</li></ul>
+     * count/kick 均 runCrossTenant（user_id 全局唯一）；best-effort，无分布式锁（caffeine 模式接受 count/insert 间
+     * 并发竞态，redis 模式 P2b-2 经 Lua 收紧）。
+     */
+    private void enforceConcurrentSessionLimit(Long userId) {
+        int limit = properties.getConcurrentSessionLimit();
+        if (limit <= 0) {
+            return; // 0/负 = 不限
+        }
+        long active = TenantContextHolder.runCrossTenant(() -> tokenStore.countActiveTokensByUser(userId));
+        if (active < limit) {
+            return;
+        }
+        if (properties.getConcurrentSessionPolicy() == CherrySecurityProperties.ConcurrentSessionPolicy.REJECT_NEW) {
+            throw new ConcurrentSessionLimitException(userId, limit);
+        }
+        // KICK_OLDEST：撤销最老活跃 token（含 refresh）+ evict + SREM
+        SysToken oldest = TenantContextHolder.runCrossTenant(() -> tokenStore.findOldestActiveTokenByUser(userId));
+        if (oldest == null) {
+            return; // 边界：count>=limit 但查无活跃（并发竞态/已被踢）-> 跳过、正常签发
+        }
+        String oldestTokenId = oldest.getTokenId();
+        String oldestRefreshId = oldest.getRefreshId();
+        TenantContextHolder.<Void>runCrossTenant(() -> {
+            tokenStore.revokeToken(oldestTokenId);
+            if (oldestRefreshId != null) {
+                tokenStore.markRefreshUsed(oldestRefreshId);   // 令 kicked 会话 refresh 后续 CAS 失配
+            }
+            return null;
+        });
+        authTokenCache.evict(oldestTokenId);
+        TokenReverseIndex idx = reverseIndex.getIfAvailable();
+        if (idx != null) {
+            idx.removeToken(userId, oldestTokenId);
+        }
     }
 
     // ---------------- logout ----------------

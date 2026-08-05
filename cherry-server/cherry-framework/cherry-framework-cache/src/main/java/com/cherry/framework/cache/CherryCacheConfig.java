@@ -52,12 +52,13 @@ public class CherryCacheConfig {
     @Bean
     CacheManager cacheManager(
             @Value("${spring.cache.type:caffeine}") String cacheType,
+            @Value("${cherry.security.login-fail-window:15m}") Duration loginFailWindow,
             List<CacheSpec> cacheSpecs,
             Environment environment) {
 
         String type = cacheType.trim().toLowerCase();
         return switch (type) {
-            case "caffeine" -> buildCaffeine(cacheSpecs);
+            case "caffeine" -> buildCaffeine(cacheSpecs, loginFailWindow);
             case "none" -> {
                 // §4.1 prod 守卫：none 仅限测试/调试（captcha/idem/loginfail/nonce 静默失效为安全退化）
                 if (environment.acceptsProfiles(Profiles.of("prod"))) {
@@ -77,7 +78,8 @@ public class CherryCacheConfig {
     }
 
     /** caffeine 模式：5 框架缓存（per-cache TTL）+ 业务 CacheSpec + 默认 1h 兜底（§4.1） */
-    private CacheManager buildCaffeine(List<CacheSpec> cacheSpecs) {
+    private CacheManager buildCaffeine(List<CacheSpec> cacheSpecs,
+                                       Duration loginFailWindow) {
         CaffeineCacheManager mgr = new CaffeineCacheManager();
         // 5 框架缓存（§4.1）
         mgr.registerCustomCache(CacheConstants.AUTH_TOKEN,
@@ -87,7 +89,7 @@ public class CherryCacheConfig {
         mgr.registerCustomCache(CacheConstants.IDEMPOTENT,
                 Caffeine.newBuilder().expireAfterWrite(Duration.ofHours(1)).maximumSize(MAX_SIZE).build());   // v1 1~6h 固定
         mgr.registerCustomCache(CacheConstants.LOGIN_FAIL,
-                Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(15)).maximumSize(MAX_SIZE).build()); // cherry.security.login-fail-window
+                Caffeine.newBuilder().expireAfterWrite(loginFailWindow).maximumSize(MAX_SIZE).build()); // §6.3 cherry.security.login-fail-window
         mgr.registerCustomCache(CacheConstants.NONCE,
                 Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(5)).maximumSize(MAX_SIZE).build());  // 时间戳窗口 ±5min
         // 业务缓存（P3 dict/config 自贡献 CacheSpec）

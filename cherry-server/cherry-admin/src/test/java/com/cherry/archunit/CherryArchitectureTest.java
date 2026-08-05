@@ -1,10 +1,16 @@
 package com.cherry.archunit;
 
 import com.cherry.CherryAdminApplication;
+import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
+import org.springframework.security.access.prepost.PreAuthorize;
 
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
@@ -94,4 +100,25 @@ class CherryArchitectureTest {
     static final ArchRule no_cycles =
             slices().matching("com.cherry.(*)..").should().beFreeOfCycles()
                     .because("模块包无循环依赖（§3.1 DAG 无环，自上而下单向）");
+
+    /** §6.1 @PreAuthorize SPEL 须经 @pms 谓词（统一 RBAC 入口），禁裸 SPEL/hasRole/hasAuthority 绕过 pms（方法级）。 */
+    @ArchTest
+    static final ArchRule preAuthorize_method_uses_pms =
+            methods().that().areAnnotatedWith(PreAuthorize.class)
+                    .should(havePmsInPreAuthorize())
+                    .because("§6.1 @PreAuthorize SPEL 须经 @pms 谓词判定（统一 RBAC 入口），禁裸 SPEL/hasRole/hasAuthority 绕过");
+
+    private static ArchCondition<JavaMethod> havePmsInPreAuthorize() {
+        return new ArchCondition<JavaMethod>("SPEL 含 @pms. 谓词（§6.1 统一 RBAC 入口）") {
+            @Override
+            public void check(JavaMethod method, ConditionEvents events) {
+                // getAnnotationOfType(Class<A>) 返回注解代理 A（非 JavaAnnotation），直接取 value() SPEL
+                String spel = method.getAnnotationOfType(PreAuthorize.class).value();
+                if (!spel.contains("@pms.")) {
+                    events.add(SimpleConditionEvent.violated(method,
+                            method.getFullName() + " 的 @PreAuthorize SPEL【" + spel + "】不含 @pms.（§6.1 统一 RBAC 入口）"));
+                }
+            }
+        };
+    }
 }

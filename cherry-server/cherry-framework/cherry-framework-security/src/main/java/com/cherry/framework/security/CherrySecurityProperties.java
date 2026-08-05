@@ -8,8 +8,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import java.time.Duration;
 
 /**
- * 安全配置（§6.2/§6.3，{@code cherry.security.*}）。P2a 最小：token TTL + 超管平台门槛判定项。
- * P2b 补：{@code login-fail-window}（验证码升级窗口）、{@code concurrent-session-limit}（会话上限）等安全加固项。
+ * 安全配置（§6.2/§6.3，{@code cherry.security.*}）。
+ * <ul>
+ *   <li>P2a：token TTL + 超管平台门槛判定项。</li>
+ *   <li>P2b-1：captcha 开关 + 登录失败升级窗口/阈值 + 并发会话上限/策略。</li>
+ *   <li>P2b-2：限流配额（{@link RateLimit}）。</li>
+ * </ul>
  *
  * <p>**密钥/infra 走 env、不入此 properties**（§10.2）：本类仅业务可调运行参数，不含 secret/key（零硬编码密钥硬约束）。
  */
@@ -36,4 +40,66 @@ public class CherrySecurityProperties {
      * 平台租户门槛防提权：role_key 唯一约束为 per-tenant，仅凭 role_key 则任意 tenant admin 可自建 admin 角色提权（§6.2）。
      */
     private String superAdminRoleKey = SecurityConstants.DEFAULT_SUPER_ADMIN_ROLE_KEY;
+
+    // ---------------- P2b-1 安全加固 ----------------
+
+    /** 验证码开关（§6.3；默认开。关时 GET /auth/captcha 仍可出图但登录不强制） */
+    private boolean captchaEnabled = true;
+
+    /**
+     * 登录失败窗口（§6.3，{@code auth:loginfail} 缓存 TTL；默认 15min）。窗口内累计失败次数达
+     * {@link #loginFailThreshold} 即升级强制 captcha（渐进摩擦，非硬锁、避 DoS）。
+     */
+    private Duration loginFailWindow = Duration.ofMinutes(15);
+
+    /** 登录失败升级 captcha 的阈值（§6.3；窗口内失败 N 次后强制 captcha，默认 5） */
+    private int loginFailThreshold = 5;
+
+    /** 并发会话上限（§6.3；默认 10。超限按 {@link #concurrentSessionPolicy} 处置） */
+    private int concurrentSessionLimit = 10;
+
+    /** 并发会话超限策略（§6.3；默认踢最旧） */
+    private ConcurrentSessionPolicy concurrentSessionPolicy = ConcurrentSessionPolicy.KICK_OLDEST;
+
+    /** 限流配额（§4.3/§6.3，P2b-2） */
+    private RateLimit rateLimit = new RateLimit();
+
+    public enum ConcurrentSessionPolicy {
+        /** 踢最旧会话（按 create_time，per-token revoke，默认） */
+        KICK_OLDEST,
+        /** 拒新登录（超限返 401） */
+        REJECT_NEW
+    }
+
+    /** 限流配额（per-IP Bucket4j，§6.3）。各端点容量/补充速率可独立配 */
+    @Getter
+    @Setter
+    public static class RateLimit {
+        /** /auth/login 限流（撞库防护，§6.3） */
+        private BucketSpec login = new BucketSpec(10, 10, Duration.ofMinutes(1));
+        /** /auth/captcha 限流 */
+        private BucketSpec captcha = new BucketSpec(20, 20, Duration.ofMinutes(1));
+        /** /auth/refresh 限流（防重放 DoS 削峰，§6.3） */
+        private BucketSpec refresh = new BucketSpec(20, 20, Duration.ofMinutes(1));
+    }
+
+    /** Bucket4j 令牌桶配额：capacity=桶容量、refillTokens=每 refillPeriod 补充令牌数 */
+    @Getter
+    @Setter
+    public static class BucketSpec {
+        /** 桶容量（最大突发请求数） */
+        private int capacity;
+        /** 每 {@link #refillPeriod} 补充的令牌数 */
+        private int refillTokens;
+        /** 补充周期 */
+        private Duration refillPeriod;
+
+        public BucketSpec() {}
+
+        public BucketSpec(int capacity, int refillTokens, Duration refillPeriod) {
+            this.capacity = capacity;
+            this.refillTokens = refillTokens;
+            this.refillPeriod = refillPeriod;
+        }
+    }
 }
