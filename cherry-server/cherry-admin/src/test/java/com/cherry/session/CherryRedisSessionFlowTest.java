@@ -1,6 +1,7 @@
 package com.cherry.session;
 
 import com.cherry.framework.api.UserSessionPort;
+import com.cherry.system.controller.AuthController;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -85,7 +86,7 @@ class CherryRedisSessionFlowTest {
     @Test
     void login_caches_token_in_redis_l2_and_roundtrips() {
         ResponseEntity<Map> login = postBody("/auth/login",
-                new StubAuthController.LoginRequest("admin", "admin123", null, null), null, null);
+                new AuthController.LoginRequest(null, "admin", "admin123", null, null), null, null);
         assertThat(login.getStatusCode()).isEqualTo(HttpStatus.OK);
         String tokenId = (String) login.getBody().get("accessToken");
         assertThat(tokenId).as("access token 签发").isNotBlank();
@@ -110,7 +111,7 @@ class CherryRedisSessionFlowTest {
     @Test
     void kick_user_removes_reverse_index_and_revokes_token() {
         ResponseEntity<Map> login = postBody("/auth/login",
-                new StubAuthController.LoginRequest("admin", "admin123", null, null), null, null);
+                new AuthController.LoginRequest(null, "admin", "admin123", null, null), null, null);
         String tokenId = (String) login.getBody().get("accessToken");
         assertThat(redis.opsForSet().isMember(REVERSE_INDEX_KEY, tokenId))
                 .as("踢前反向索引含 tokenId").isTrue();
@@ -118,8 +119,7 @@ class CherryRedisSessionFlowTest {
                 .as("踢前 token 有效").isEqualTo(HttpStatus.OK);
 
         // 踢人
-        assertThat(postNoBody("/auth/kick?userId=" + ADMIN_ID, tokenId, null).getStatusCode())
-                .as("踢人 200").isEqualTo(HttpStatus.OK);
+        userSessionPort.kickUser(ADMIN_ID);   // 全设备踢（§4.2 唯一 kick 入口；P3a 不经 HTTP /auth/kick）
 
         // 反向索引移除 tokenId + token 即失效（枚举 revoke + L2 unlink -> miss -> DB revoked=1 -> Invalid）
         assertThat(redis.opsForSet().isMember(REVERSE_INDEX_KEY, tokenId))
@@ -199,7 +199,7 @@ class CherryRedisSessionFlowTest {
             h.setBearerAuth(bearer);
         }
         if (cookie != null) {
-            h.set(HttpHeaders.COOKIE, StubAuthController.REFRESH_COOKIE + "=" + cookie);
+            h.set(HttpHeaders.COOKIE, AuthController.REFRESH_COOKIE + "=" + cookie);
         }
     }
 }

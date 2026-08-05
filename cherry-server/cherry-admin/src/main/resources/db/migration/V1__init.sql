@@ -268,11 +268,12 @@ VALUES (1, 1, NULL, '__system__', '系统账号', NULL, NULL, 0, NULL, 1, '系�
         1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0)
 ON DUPLICATE KEY UPDATE nick_name = VALUES(nick_name), password = VALUES(password);
 
--- admin/admin123 BCrypt（RuoYi 标准 admin123 哈希；P2 Spring Security 到位后可重新生成校验）
+-- admin/admin123 BCrypt（cost=10；须完整 60 字符 `$2a$10$`+53，缺 1 即被 BCryptPasswordEncoder 判为
+-- "does not look like BCrypt" 致登录 401。本地 BCrypt.hashpw 生成、checkpw("admin123") 校验通过）
 INSERT INTO sys_user (id, tenant_id, dept_id, user_name, nick_name, email, phone, sex, password, status, remark,
                       create_by, update_by, create_time, update_time, deleted, version)
 VALUES (2, 1, NULL, 'admin', '管理员', NULL, NULL, 0,
-        '$2a$10$7JB720yubVSZvUI0E1Qm6.qvXVBLw1wC4vJWw0.q3yU0qW9HxR8.',
+        '$2a$10$WCGYfg6Be7IC4m5hDJqzhe3KKrZDlvOMZ25E1GJ9H84bITlfiWimu',
         0, '平台超管（admin123，prod 启动检查强改密 §12.3）',
         1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0)
 ON DUPLICATE KEY UPDATE nick_name = VALUES(nick_name), status = VALUES(status);

@@ -2,6 +2,7 @@ package com.cherry.session;
 
 import com.cherry.common.constant.CacheConstants;
 import com.cherry.framework.api.UserSessionPort;
+import com.cherry.system.controller.AuthController;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -13,6 +14,8 @@ import org.springframework.cache.CacheManager;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
@@ -50,7 +53,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @EnabledIfSystemProperty(named = "cherry.test.realmysql", matches = "true")
 class CherrySecurityFlowTest {
 
-    /** stub 账号（与 StubAuthController/StubLoginUserLoadPort 同口径） */
+    /** 测试账号：admin=种子超管(id=2)、user=@BeforeEach 种真实账号(id=3,tenant=1,role_key='user' 非超管,perms='test:perm') */
     private static final long ADMIN_ID = 2L;
     private static final long USER_ID = 3L;
     private static final Long PLATFORM_TENANT_ID = 1L;
@@ -64,11 +67,18 @@ class CherrySecurityFlowTest {
     @Autowired
     UserSessionPort userSessionPort;
 
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
+
     private RestClient client;
 
     @BeforeEach
     void setUp() {
         client = RestClient.builder().baseUrl("http://localhost:" + port).build();
+        seedTestUser();
     }
 
     /** 隔离：每测试后踢两 stub 账号全量会话 + 清 loginfail 计数（避跨测试污染计数/会话上限） */
@@ -81,6 +91,59 @@ class CherrySecurityFlowTest {
             lf.evict(PLATFORM_TENANT_ID + ":admin");
             lf.evict(PLATFORM_TENANT_ID + ":user");
         }
+        cleanupTestUser();
+    }
+
+    /**
+     * 种真实 'user/user123' 账号（tenant_id=1，role_key='user' 非超管键 + perms='test:perm'，§6.2 验 @pms 放行/拒绝）。
+     * 替代 P2b stub 固定 UserContext：密码经应用 {@link PasswordEncoder} 编码（不硬编码哈希）。
+     */
+    private void seedTestUser() {
+        String hash = passwordEncoder.encode("user123");
+        // sys_menu（全局，无 tenant_id）：F 按钮 perms='test:perm'
+        jdbc.update("""
+                INSERT INTO sys_menu (id, parent_id, menu_name, order_num, path, component, menu_type, visible, status, perms, icon, is_cache,
+                                      create_by, update_by, create_time, update_time, deleted, version)
+                VALUES (2000, 0, '测试权限', 0, NULL, NULL, 'F', 0, 0, 'test:perm', NULL, 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0)
+                ON DUPLICATE KEY UPDATE perms = VALUES(perms), menu_type = VALUES(menu_type), status = VALUES(status), deleted = 0
+                """);
+        // sys_role（tenant_id=1，role_key='user' 非超管键、data_scope=1）
+        jdbc.update("""
+                INSERT INTO sys_role (id, tenant_id, role_name, role_key, role_sort, data_scope, menu_check_strictly, dept_check_strictly, status,
+                                      create_by, update_by, create_time, update_time, deleted, version)
+                VALUES (3000, 1, '测试角色', 'user', 99, 1, 1, 1, 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0)
+                ON DUPLICATE KEY UPDATE role_key = VALUES(role_key), data_scope = VALUES(data_scope), status = VALUES(status), deleted = 0
+                """);
+        // sys_user（tenant_id=1，user_name='user'，password=BCrypt('user123')）
+        jdbc.update("""
+                INSERT INTO sys_user (id, tenant_id, dept_id, user_name, nick_name, email, phone, sex, password, status, remark,
+                                      create_by, update_by, create_time, update_time, deleted, version)
+                VALUES (3, 1, NULL, 'user', '测试用户', NULL, NULL, 0, ?, 0, 'P3a-2 测试用户', 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0)
+                ON DUPLICATE KEY UPDATE password = VALUES(password), status = VALUES(status), deleted = 0
+                """, hash);
+        // sys_user_role（user=3 <-> role=3000）
+        jdbc.update("""
+                INSERT INTO sys_user_role (id, tenant_id, user_id, role_id, create_by, update_by, create_time, update_time, deleted, version)
+                VALUES (3001, 1, 3, 3000, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0)
+                ON DUPLICATE KEY UPDATE role_id = VALUES(role_id), deleted = 0
+                """);
+        // sys_role_menu（role=3000 <-> menu=2000 perms='test:perm'）
+        jdbc.update("""
+                INSERT INTO sys_role_menu (id, tenant_id, role_id, menu_id, create_by, update_by, create_time, update_time, deleted, version)
+                VALUES (3002, 1, 3000, 2000, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0)
+                ON DUPLICATE KEY UPDATE menu_id = VALUES(menu_id), deleted = 0
+                """);
+    }
+
+    /** 硬删测试行（保 id 跨 run 可复用；无 FK、删序无关，§5.1） */
+    private void cleanupTestUser() {
+        jdbc.update("DELETE FROM sys_role_menu WHERE id = 3002");
+        jdbc.update("DELETE FROM sys_user_role WHERE id = 3001");
+        jdbc.update("DELETE FROM sys_role WHERE id = 3000");
+        jdbc.update("DELETE FROM sys_menu WHERE id = 2000");
+        jdbc.update("DELETE FROM sys_token WHERE user_id = 3");
+        jdbc.update("DELETE FROM sys_refresh_token WHERE user_id = 3");
+        jdbc.update("DELETE FROM sys_user WHERE id = 3");
     }
 
     @Test
@@ -122,9 +185,9 @@ class CherrySecurityFlowTest {
         }
         // (2) 正确密码但无 captcha -> 401 + X-Captcha-Required（升级强制）
         ResponseEntity<Map> noCap = postBody("/auth/login",
-                new StubAuthController.LoginRequest("user", "user123", null, null), null, null);
+                new AuthController.LoginRequest(null,"user", "user123", null, null), null, null);
         assertThat(noCap.getStatusCode()).as("升级后无 captcha -> 401").isEqualTo(HttpStatus.UNAUTHORIZED);
-        assertThat(noCap.getHeaders().getFirst(StubAuthController.CAPTCHA_REQUIRED_HEADER))
+        assertThat(noCap.getHeaders().getFirst(AuthController.CAPTCHA_REQUIRED_HEADER))
                 .as("X-Captcha-Required 头置 true").isEqualTo("true");
 
         // (3) 取 captcha -> 白盒读缓存 code -> 带正确 captcha 登录 -> 200
@@ -153,7 +216,7 @@ class CherrySecurityFlowTest {
 
     private String login(String username, String password, String captchaId, String captcha) {
         ResponseEntity<Map> resp = postBody("/auth/login",
-                new StubAuthController.LoginRequest(username, password, captchaId, captcha), null, null);
+                new AuthController.LoginRequest(null,username, password, captchaId, captcha), null, null);
         assertThat(resp.getStatusCode())
                 .as("login(" + username + ") 期望 200 实得 " + resp.getStatusCode()).isEqualTo(HttpStatus.OK);
         return (String) resp.getBody().get("accessToken");
@@ -162,7 +225,7 @@ class CherrySecurityFlowTest {
     private HttpStatus loginStatus(String username, String password, String captchaId, String captcha) {
         // Spring7 getStatusCode() 返 HttpStatusCode；经 HttpStatus.resolve(int) 归一为 HttpStatus 枚举便于断言
         int code = postBody("/auth/login",
-                new StubAuthController.LoginRequest(username, password, captchaId, captcha), null, null)
+                new AuthController.LoginRequest(null,username, password, captchaId, captcha), null, null)
                 .getStatusCode().value();
         return HttpStatus.resolve(code);
     }
@@ -210,7 +273,7 @@ class CherrySecurityFlowTest {
             h.setBearerAuth(bearer);
         }
         if (cookie != null) {
-            h.set(HttpHeaders.COOKIE, StubAuthController.REFRESH_COOKIE + "=" + cookie);
+            h.set(HttpHeaders.COOKIE, AuthController.REFRESH_COOKIE + "=" + cookie);
         }
     }
 

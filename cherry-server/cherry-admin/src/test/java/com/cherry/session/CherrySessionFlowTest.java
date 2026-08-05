@@ -1,8 +1,11 @@
 package com.cherry.session;
 
+import com.cherry.framework.api.UserSessionPort;
+import com.cherry.system.controller.AuthController;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpHeaders;
@@ -38,6 +41,9 @@ class CherrySessionFlowTest {
     @LocalServerPort
     int port;
 
+    @Autowired
+    UserSessionPort userSessionPort;
+
     private RestClient client;
 
     @BeforeEach
@@ -49,7 +55,7 @@ class CherrySessionFlowTest {
     void token_lifecycle_checkpoint() {
         // (1) 登录签发：access 入 body、refresh 入 httpOnly cookie
         ResponseEntity<Map> login = postBody("/auth/login",
-                new StubAuthController.LoginRequest("admin", "admin123", null, null), null, null);
+                new AuthController.LoginRequest(null, "admin", "admin123", null, null), null, null);
         assertThat(login.getStatusCode()).isEqualTo(HttpStatus.OK);
         String accessToken = (String) login.getBody().get("accessToken");
         assertThat(accessToken).as("access token 签发").isNotBlank();
@@ -92,12 +98,11 @@ class CherrySessionFlowTest {
 
         // (10) 踢人即失效：重新登录 -> 自踢 -> token 立即 401（DB revoke all + 驱逐枚举）
         ResponseEntity<Map> login2 = postBody("/auth/login",
-                new StubAuthController.LoginRequest("admin", "admin123", null, null), null, null);
+                new AuthController.LoginRequest(null, "admin", "admin123", null, null), null, null);
         String kickedToken = (String) login2.getBody().get("accessToken");
         assertThat(get("/system/me", kickedToken, null).getStatusCode())
                 .as("踢前 token 有效").isEqualTo(HttpStatus.OK);
-        assertThat(postNoBody("/auth/kick?userId=" + adminId, kickedToken, null).getStatusCode())
-                .as("踢人 200").isEqualTo(HttpStatus.OK);
+        userSessionPort.kickUser(adminId);   // 全设备踢（§4.2 唯一 kick 入口；P3a 不经 HTTP /auth/kick）
         assertThat(get("/system/me", kickedToken, null).getStatusCode())
                 .as("踢人后 token 即失效（§4.2 全踢）").isEqualTo(HttpStatus.UNAUTHORIZED);
     }
@@ -143,7 +148,7 @@ class CherrySessionFlowTest {
             h.setBearerAuth(bearer);
         }
         if (cookie != null) {
-            h.set(HttpHeaders.COOKIE, StubAuthController.REFRESH_COOKIE + "=" + cookie);
+            h.set(HttpHeaders.COOKIE, AuthController.REFRESH_COOKIE + "=" + cookie);
         }
     }
 
@@ -152,7 +157,7 @@ class CherrySessionFlowTest {
         if (setCookies == null) {
             return null;
         }
-        String prefix = StubAuthController.REFRESH_COOKIE + "=";
+        String prefix = AuthController.REFRESH_COOKIE + "=";
         for (String c : setCookies) {
             if (c.startsWith(prefix)) {
                 return c.substring(prefix.length()).split(";")[0];
