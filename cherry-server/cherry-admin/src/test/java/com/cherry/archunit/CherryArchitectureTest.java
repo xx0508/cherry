@@ -9,38 +9,70 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 /**
- * P0 ArchUnit 架构规则骨架（§3.1/§15）。守 P1 多模块拆分前的包层级契约：
- * <ul>
- *   <li>framework-api 叶子契约：不依赖 framework-core（P1 framework-api 模块零 core 依赖）</li>
- *   <li>common 基础层：不依赖 framework（叶子）</li>
- *   <li>framework 不依赖 spike（spike 为 P0 验证脚手架、P1 移除，须可整体摘除）</li>
- *   <li>顶层包无循环依赖</li>
- * </ul>
- * P1 起按模块边界补全（api↛web、core↛web、cycle 检测粒度细化）。
+ * P1 ArchUnit 架构规则（§3.1 DAG / §3.2 / §11）。多模块拆分后把模块依赖边界固化为编译期可执行规则，
+ * 任何反向依赖 CI 直接红、永久防回归（§3.2）。本测试置 cherry-admin/test，经 admin -> framework-* 依赖
+ * 把各模块类纳入 classpath，ArchUnit 扫描 com.cherry.** 全量校验。
+ *
+ * <p>P1 覆盖已落地模块：common / framework-api / framework-core / framework-cache / framework-web。
+ * P2+ 随 security/datascope/log/openapi 落地补对应规则（security↛openapi 互不依赖、二者↛cache 等，§3.2）。
  */
 @AnalyzeClasses(packagesOf = CherryAdminApplication.class)
 class CherryArchitectureTest {
 
+    /** common 纯 JDK 内核（§3.1/§3.2）：不引 Spring/Flex，不反向依赖 framework 模块。 */
     @ArchTest
-    static final ArchRule api_is_leaf_no_core =
-            noClasses().that().resideInAPackage("..framework.api..")
-                    .should().dependOnClassesThat().resideInAPackage("..framework.core..")
-                    .because("framework-api 是叶子契约（P1 模块零 core 依赖）");
+    static final ArchRule common_is_jdk_only =
+            noClasses().that().resideInAPackage("com.cherry.common..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "org.springframework..",
+                            "com.mybatisflex..",
+                            "com.cherry.framework..")
+                    .because("common 纯 JDK 内核（§3.1/§3.2）：替换 ORM/Security 不影响它，不反向依赖 framework");
 
+    /** framework-api 纯 Java SPI 契约（§3.1）：仅依赖 common，不引 Spring/Flex/其他 framework 实现。 */
     @ArchTest
-    static final ArchRule common_is_leaf =
-            noClasses().that().resideInAPackage("..common..")
-                    .should().dependOnClassesThat().resideInAPackage("..framework..")
-                    .because("common 为基础常量层、不反向依赖 framework");
+    static final ArchRule api_only_depends_on_common =
+            noClasses().that().resideInAPackage("com.cherry.framework.api..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "org.springframework..",
+                            "com.mybatisflex..",
+                            "com.cherry.framework.core..",
+                            "com.cherry.framework.cache..",
+                            "com.cherry.framework.web..")
+                    .because("framework-api 是叶子契约（§3.1 DAG：api -> common），零 Spring/Flex/core 依赖");
 
+    /** framework-core 不依赖 framework-cache/web（§3.1 DAG：core -> api/common；P2+ 同禁 security，经端口取用户） */
     @ArchTest
-    static final ArchRule framework_does_not_depend_on_spike =
-            noClasses().that().resideInAPackage("..framework..")
-                    .should().dependOnClassesThat().resideInAPackage("..spike..")
-                    .because("spike 为 P0 脚手架（P1 移除），framework 须可独立于 spike");
+    static final ArchRule core_does_not_depend_on_cache_or_web =
+            noClasses().that().resideInAPackage("com.cherry.framework.core..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "com.cherry.framework.cache..",
+                            "com.cherry.framework.web..")
+                    .because("framework-core 仅依赖 framework-api/common（§3.1 DAG），不反向依赖 cache/web");
 
+    /** framework-cache 仅依赖 common + Spring Cache（§3.1 DAG：cache -> common；不感知业务、不经 DB、不引 Flex） */
+    @ArchTest
+    static final ArchRule cache_only_depends_on_common =
+            noClasses().that().resideInAPackage("com.cherry.framework.cache..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "com.cherry.framework.api..",
+                            "com.cherry.framework.core..",
+                            "com.cherry.framework.web..",
+                            "com.mybatisflex..")
+                    .because("framework-cache 仅依赖 common + Spring Cache（§3.1 DAG：cache -> common），不经 DB、不引 Flex");
+
+    /** framework-web 仅依赖 framework-api/common + web/jackson（§3.1 DAG：web -> api, common） */
+    @ArchTest
+    static final ArchRule web_does_not_depend_on_core_or_cache =
+            noClasses().that().resideInAPackage("com.cherry.framework.web..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "com.cherry.framework.core..",
+                            "com.cherry.framework.cache..")
+                    .because("framework-web 仅依赖 framework-api/common（§3.1 DAG：web -> api, common）");
+
+    /** 顶层包无循环依赖（§3.1 DAG 无环；定向规则已锁模块间无反向，本规则为兜底）。 */
     @ArchTest
     static final ArchRule no_cycles =
             slices().matching("com.cherry.(*)..").should().beFreeOfCycles()
-                    .because("顶层包（common/framework/spike）无循环依赖");
+                    .because("模块包无循环依赖（§3.1 DAG 无环，自上而下单向）");
 }

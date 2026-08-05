@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.cherry</groupId>
+        <artifactId>cherry-server</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>cherry-framework</artifactId>
+    <packaging>pom</packaging>
+    <name>cherry-framework</name>
+    <description>基础设施聚合 POM（§3 树）：api/core/cache/web（本 P1）+ security(P2)/datascope(P4)/log(P4)/openapi(P5) 随阶段补</description>
+
+    <modules>
+        <module>cherry-framework-api</module>
+        <module>cherry-framework-core</module>
+        <module>cherry-framework-cache</module>
+        <module>cherry-framework-web</module>
+    </modules>
+</project>

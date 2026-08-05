@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.cherry</groupId>
+        <artifactId>cherry-framework</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>cherry-framework-api</artifactId>
+    <name>cherry-framework-api</name>
+    <description>SPI 契约层（纯 Java 接口，仅依赖 common）：CurrentUserProvider/UserContext/UserContextHolder/TenantProvider/TenantContextHolder/DomainEventPublisher（§3.1，余端口随用随加）</description>
+
+    <dependencies>
+        <!-- 仅 common（§3.1 DAG：framework-api -> common）；纯 Java，不引 Spring/Flex -->
+        <dependency>
+            <groupId>com.cherry</groupId>
+            <artifactId>cherry-common</artifactId>
+        </dependency>
+    </dependencies>
+</project>

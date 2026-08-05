@@ -19,6 +19,8 @@
     <description>cherry 企业级后台管理脚手架 - 后端 (Spring Boot 4.1.0 + JDK 25 + MyBatis-Flex)</description>
 
     <modules>
+        <module>cherry-common</module>
+        <module>cherry-framework</module>
         <module>cherry-admin</module>
     </modules>
 
@@ -42,6 +44,32 @@
 
     <dependencyManagement>
         <dependencies>
+            <!-- 内部模块（§3.1 DAG；version 经 ${project.version} 锁定，子模块引时不带 version） -->
+            <dependency>
+                <groupId>com.cherry</groupId>
+                <artifactId>cherry-common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.cherry</groupId>
+                <artifactId>cherry-framework-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.cherry</groupId>
+                <artifactId>cherry-framework-core</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.cherry</groupId>
+                <artifactId>cherry-framework-cache</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.cherry</groupId>
+                <artifactId>cherry-framework-web</artifactId>
+                <version>${project.version}</version>
+            </dependency>
             <dependency>
                 <groupId>com.mybatis-flex</groupId>
                 <artifactId>mybatis-flex-spring-boot4-starter</artifactId>

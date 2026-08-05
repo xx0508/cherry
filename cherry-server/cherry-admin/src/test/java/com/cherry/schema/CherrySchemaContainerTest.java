@@ -1,4 +1,4 @@
-package com.cherry.spike;
+package com.cherry.schema;
 
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
@@ -9,18 +9,18 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * P0 tenant/dialect spike —— Testcontainers MySQL 9.1 路径（§15 CI）。
+ * P1 schema 验证 -- Testcontainers MySQL 9.1 路径（§15 CI）。
  *
- * <p>共享断言继承自 {@link AbstractSpikeTest}。本类仅提供隔离数据源：MySQL 9.x 容器
- * （Connector/J 9.x 驱动连 9.x server，验时区/serverTimezone 口径，§7/§13），Flyway V1__spike 建表。
+ * <p>共享断言继承自 {@link AbstractCherrySchemaTest}。本类仅提供隔离数据源：MySQL 9.x 容器
+ * （Connector/J 9.x 驱动连 9.x server，验时区/serverTimezone 口径，§7/§13），Flyway V1__init+R__seed 建表+种子。
  *
- * <p>{@code disabledWithoutDocker=true}：本地无 Docker 时自动 skip（不报错）；CI（GHA runner 有 Docker）跑全 7 用例。
- * 本地真实 MySQL 核验走 {@link MysqlSpikeTest}。
+ * <p>{@code disabledWithoutDocker=true}：本地无 Docker 时自动 skip（不报错）；CI（GHA runner 有 Docker）跑全断言。
+ * 本地真实 MySQL 核验走 {@link CherrySchemaMysqlTest}。
  */
-@SpringBootTest
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @Testcontainers(disabledWithoutDocker = true)
 @ActiveProfiles("test")
-class TenantSpikeTest extends AbstractSpikeTest {
+class CherrySchemaContainerTest extends AbstractCherrySchemaTest {
 
     /** MySQL 9.x 容器（Connector/J 9.x 驱动连 9.x server，验时区/serverTimezone 口径，§7/§13） */
     @Container

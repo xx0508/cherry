@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.cherry</groupId>
+        <artifactId>cherry-framework</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>cherry-framework-cache</artifactId>
+    <name>cherry-framework-cache</name>
+    <description>Spring CacheManager（P1 最小 CaffeineCacheManager bean；P2 三态 Caffeine/Redis/none + 5 框架缓存 + CacheSpec 贡献，§4.1）；不感知业务</description>
+
+    <dependencies>
+        <!-- §3.1 DAG：framework-cache -> common（P2 起引 CacheConstants 框架缓存名常量） -->
+        <dependency>
+            <groupId>com.cherry</groupId>
+            <artifactId>cherry-common</artifactId>
+        </dependency>
+        <!-- Spring Cache 抽象（spring-context） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-cache</artifactId>
+        </dependency>
+        <!-- Caffeine 实现（CaffeineCacheManager 桥在 spring-context，需 caffeine 在 classpath） -->
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
+        <!-- Lombok（P2 CacheSpec record 等） -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

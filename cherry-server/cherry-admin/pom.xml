@@ -15,6 +15,20 @@
     <description>纯启动壳：main + yml(profile) + 验证地基；P0 阶段承载全栈验证</description>
 
     <dependencies>
+        <!-- §3.1 DAG：admin -> 所需 framework-*（core 地基/cache/web 切面）。P2 起补 security/datascope/log -->
+        <dependency>
+            <groupId>com.cherry</groupId>
+            <artifactId>cherry-framework-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.cherry</groupId>
+            <artifactId>cherry-framework-cache</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.cherry</groupId>
+            <artifactId>cherry-framework-web</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
@@ -70,11 +84,7 @@
             <artifactId>lombok</artifactId>
             <scope>provided</scope>
         </dependency>
-        <!-- MapStruct（注解可见；processor 在父 POM annotationProcessorPaths） -->
-        <dependency>
-            <groupId>org.mapstruct</groupId>
-            <artifactId>mapstruct</artifactId>
-        </dependency>
+        <!-- MapStruct：P0 spike 用；P1 spike 移除、无 @Mapper，去依赖（processor 路径在父 POM，后续 P3 mapper 复用） -->
 
         <!-- §11 结构化日志 traceId/MDC：Boot 4.1 tracing auto-config 已迁出 actuator-autoconfigure 至独立
              spring-boot-micrometer-tracing 模块；OTel 变体 jar 一体带入 auto-config + OTel SDK（BOM 管 4.1.0）。
