@@ -33,6 +33,12 @@
             <groupId>com.cherry</groupId>
             <artifactId>cherry-framework-security</artifactId>
         </dependency>
+        <!-- P3：系统业务模块（user/role/menu/dept/dict/config/tenant CRUD + 真实登录 AuthController 内聚）；
+             admin 作启动壳引使运行期生效（@MapperScan(markerInterface=BaseMapper) + com.cherry.** 组件扫描自动收纳） -->
+        <dependency>
+            <groupId>com.cherry</groupId>
+            <artifactId>cherry-system</artifactId>
+        </dependency>
 
         <!-- §4.1/§4.3 redis 缓存模式 + 分布式限流：admin 非引使 framework-security/framework-cache 的 optional redis 依赖
              在运行期生效（spring.cache.type=redis 时 CompositeTokenCache/RedisCacheManager/LettuceBasedProxyManager 激活）；

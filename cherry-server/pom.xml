@@ -21,6 +21,8 @@
     <modules>
         <module>cherry-common</module>
         <module>cherry-framework</module>
+        <!-- P3 系统业务模块（user/role/menu/dept/dict/config/tenant + 真实登录），内聚于 framework 与 admin 之间 -->
+        <module>cherry-system</module>
         <module>cherry-admin</module>
     </modules>
 
@@ -75,6 +77,12 @@
             <dependency>
                 <groupId>com.cherry</groupId>
                 <artifactId>cherry-framework-security</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <!-- P3 系统业务模块（§3.1 DAG：system -> framework-* + common；admin 引使运行期生效） -->
+            <dependency>
+                <groupId>com.cherry</groupId>
+                <artifactId>cherry-system</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

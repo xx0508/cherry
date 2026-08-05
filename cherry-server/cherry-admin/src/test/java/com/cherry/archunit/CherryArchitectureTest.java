@@ -9,7 +9,9 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.RestController;
 
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
@@ -20,7 +22,8 @@ import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.sli
  * 把各模块类纳入 classpath，ArchUnit 扫描 com.cherry.** 全量校验。
  *
  * <p>P1 覆盖已落地模块：common / framework-api / framework-core / framework-cache / framework-web。
- * P2+ 随 security/datascope/log/openapi 落地补对应规则（security↛openapi 互不依赖、二者↛cache 等，§3.2）。
+ * P2 security；P3 cherry-system 落地补 system 边界 + 功能 controller 仅在业务模块规则（§3.1/§3.2）。
+ * P4+ 随 datascope/log/openapi 落地补对应规则（security↛openapi 互不依赖、二者↛cache 等，§3.2）。
  */
 @AnalyzeClasses(packagesOf = CherryAdminApplication.class)
 class CherryArchitectureTest {
@@ -100,6 +103,21 @@ class CherryArchitectureTest {
     static final ArchRule no_cycles =
             slices().matching("com.cherry.(*)..").should().beFreeOfCycles()
                     .because("模块包无循环依赖（§3.1 DAG 无环，自上而下单向）");
+
+    /** P3 cherry-system 落地：framework 模块禁直接依赖业务模块（§3.1 DAG 单向：system -> framework-*）。
+     *  唯一回桥是 LoginUserLoadPort 端口经 @ConditionalOnMissingBean 注入、非编译期依赖，§3.3。 */
+    @ArchTest
+    static final ArchRule framework_does_not_depend_on_system =
+            noClasses().that().resideInAPackage("com.cherry.framework..")
+                    .should().dependOnClassesThat().resideInAnyPackage("com.cherry.system..")
+                    .because("framework 基础设施不反向依赖业务模块（§3.1 DAG 单向：system -> framework-*；唯一回桥 LoginUserLoadPort 经端口注入，§3.3）");
+
+    /** §3.1 功能 controller（@RestController）仅在业务模块（cherry-system 等）；framework 基础设施不带功能 controller。 */
+    @ArchTest
+    static final ArchRule framework_has_no_rest_controllers =
+            classes().that().resideInAPackage("com.cherry.framework..")
+                    .should().notBeAnnotatedWith(RestController.class)
+                    .because("§3.1 功能 controller 仅在业务模块（cherry-system），framework 基础设施不带 @RestController");
 
     /** §6.1 @PreAuthorize SPEL 须经 @pms 谓词（统一 RBAC 入口），禁裸 SPEL/hasRole/hasAuthority 绕过 pms（方法级）。 */
     @ArchTest
