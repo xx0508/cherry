@@ -8,12 +8,14 @@ import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import org.apache.ibatis.annotations.Select;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RestController;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 /**
@@ -97,6 +99,41 @@ class CherryArchitectureTest {
             noClasses().that().resideInAPackage("com.cherry.framework.core..")
                     .should().dependOnClassesThat().resideInAnyPackage("com.cherry.framework.security..")
                     .because("framework-core 不反向依赖 framework-security（§3.1 DAG：security -> core 单向；core 经 CurrentUserProvider/TenantProvider/LoginUserLoadPort 端口取用户，§3.3）");
+
+    /** P4 framework-datascope 仅依赖 framework-api/core（§3.1 DAG；经 CurrentUserProvider 端口取 UserContext），
+     *  禁反向依赖 security/system/cache/web/log（不查库、不感知业务，§5.4/§3.3）。 */
+    @ArchTest
+    static final ArchRule datascope_dep_boundary =
+            noClasses().that().resideInAPackage("com.cherry.framework.datascope..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "com.cherry.framework.security..",
+                            "com.cherry.system..",
+                            "com.cherry.framework.cache..",
+                            "com.cherry.framework.web..",
+                            "com.cherry.framework.log..")
+                    .because("framework-datascope -> framework-api/core（§3.1 DAG），经 CurrentUserProvider 端口取 UserContext、不依赖 security/system/cache/web/log（§5.4 纯逻辑消费、不查库）");
+
+    /** P4 framework-log 仅依赖 framework-api（§3.1 DAG；经 DomainEventPublisher/CurrentUserProvider 端口），
+     *  禁反向依赖 security/system/core/cache/web/datascope（不耦合业务/安全，§3 framework-log）。 */
+    @ArchTest
+    static final ArchRule log_dep_boundary =
+            noClasses().that().resideInAPackage("com.cherry.framework.log..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "com.cherry.framework.security..",
+                            "com.cherry.system..",
+                            "com.cherry.framework.core..",
+                            "com.cherry.framework.cache..",
+                            "com.cherry.framework.web..",
+                            "com.cherry.framework.datascope..")
+                    .because("framework-log -> framework-api（§3.1 DAG），经 DomainEventPublisher/CurrentUserProvider 端口发事件/取上下文、不依赖 security/system/core/cache/web/datascope（§3 framework-log 异步审计解耦）");
+
+    /** §5.4 raw @Select 覆盖：forSelectByQuery 只处理 QueryWrapper、不覆盖 raw @Select。
+     *  受约束表读必须走 QueryWrapper/mapper 方法经 dialect（强制数据范围注入）；禁 raw @Select 绕过（option ② 全 mapper 禁，§5.4）。 */
+    @ArchTest
+    static final ArchRule no_raw_select_annotation =
+            noMethods().that().areDeclaredInClassesThat().resideInAPackage("com.cherry..")
+                    .should().beAnnotatedWith(Select.class)
+                    .because("§5.4：受约束表读走 QueryWrapper 经 dialect forSelectByQuery（dept_id/create_by 注入）；raw @Select 无 QueryWrapper 绕过数据范围注入，禁（§5.4 option ② 全 mapper 禁 @Select）");
 
     /** 顶层包无循环依赖（§3.1 DAG 无环；定向规则已锁模块间无反向，本规则为兜底）。 */
     @ArchTest

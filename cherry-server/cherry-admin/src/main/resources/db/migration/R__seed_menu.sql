@@ -62,7 +62,16 @@ VALUES
     (1061, 8, '查询', 1, '', NULL, 'F', 0, 0, 'system:tenant:query',   '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
     (1062, 8, '新增', 2, '', NULL, 'F', 0, 0, 'system:tenant:add',    '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
     (1063, 8, '修改', 3, '', NULL, 'F', 0, 0, 'system:tenant:edit',   '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
-    (1064, 8, '删除', 4, '', NULL, 'F', 0, 0, 'system:tenant:remove', '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0)
+    (1064, 8, '删除', 4, '', NULL, 'F', 0, 0, 'system:tenant:remove', '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    -- 操作日志(operlog,102) — P4 §8 监控功能权限码
+    (1071, 102, '查询', 1, '', NULL, 'F', 0, 0, 'monitor:operlog:query',  '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1072, 102, '删除', 2, '', NULL, 'F', 0, 0, 'monitor:operlog:remove', '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1073, 102, '清空', 3, '', NULL, 'F', 0, 0, 'monitor:operlog:clean',  '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    -- 登录日志(logininfor,103) — P4 §8 监控功能权限码
+    (1081, 103, '查询', 1, '', NULL, 'F', 0, 0, 'monitor:logininfor:query',  '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1082, 103, '删除', 2, '', NULL, 'F', 0, 0, 'monitor:logininfor:remove', '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1083, 103, '清空', 3, '', NULL, 'F', 0, 0, 'monitor:logininfor:clean',  '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1084, 103, '强退', 4, '', NULL, 'F', 0, 0, 'monitor:logininfor:unlock', '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0)
 ON DUPLICATE KEY UPDATE
     menu_name = VALUES(menu_name), order_num = VALUES(order_num), path = VALUES(path),
     component = VALUES(component), menu_type = VALUES(menu_type), visible = VALUES(visible),

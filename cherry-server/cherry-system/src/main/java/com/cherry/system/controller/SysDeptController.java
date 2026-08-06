@@ -2,6 +2,8 @@ package com.cherry.system.controller;
 
 import com.cherry.common.core.Result;
 import com.cherry.common.exception.BusinessException;
+import com.cherry.framework.log.BusinessType;
+import com.cherry.framework.log.Log;
 import com.cherry.system.domain.SysDept;
 import com.cherry.system.domain.vo.SysDeptVo;
 import com.cherry.system.domain.vo.TreeSelectVo;
@@ -56,6 +58,7 @@ public class SysDeptController {
     }
 
     @PostMapping
+    @Log(value = "部门管理", businessType = BusinessType.INSERT)
     @PreAuthorize("@pms.hasPermission('system:dept:add')")
     public Result<Long> add(@RequestBody DeptBody body) {
         SysDept d = new SysDept();
@@ -67,6 +70,7 @@ public class SysDeptController {
     }
 
     @PutMapping
+    @Log(value = "部门管理", businessType = BusinessType.UPDATE)
     @PreAuthorize("@pms.hasPermission('system:dept:edit')")
     public Result<Void> edit(@RequestBody DeptBody body) {
         if (body.id() == null) {
@@ -77,6 +81,7 @@ public class SysDeptController {
     }
 
     @DeleteMapping("/{deptId}")
+    @Log(value = "部门管理", businessType = BusinessType.DELETE)
     @PreAuthorize("@pms.hasPermission('system:dept:remove')")
     public Result<Void> remove(@PathVariable Long deptId) {
         deptService.delete(deptId);

@@ -9,9 +9,13 @@ import com.cherry.system.mapper.SysUserMapper;
 import com.mybatisflex.core.query.QueryWrapper;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayDeque;
 import java.util.Comparator;
+import java.util.Deque;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import static com.cherry.system.domain.table.SysDeptTableDef.SYS_DEPT;
 import static com.cherry.system.domain.table.SysUserTableDef.SYS_USER;
@@ -116,6 +120,42 @@ public class SysDeptService {
     /** treeselect：部门树（§8，供角色 dataScope 表单） */
     public List<TreeSelectVo> treeselect() {
         return buildTree(selectAll(), 0L);
+    }
+
+    /**
+     * 部门子树解析（data_scope=4 本部门及以下，§5.4）：返 {@code deptId} 自身 + 所有后代 deptId。
+     *
+     * <p>caller 须在 tenant 上下文内（{@code SysUserService.buildUserContext} 经
+     * {@link com.cherry.framework.api.UserContextHolder#runAsAuthLookup} / 请求期 TenantContextHolder，
+     * Flex TenantFactory 自动过滤 sys_dept.tenant_id）。{@code sys_dept} 在
+     * {@code DataScopeTables.EXCLUDED}，dialect 不注入 dept 条件，故全量载入后内存 BFS 无副作用。
+     * {@code deptId=null}（用户无部门）-> 空集（role data_scope=4 在 deptIdSet 空时经 dialect 落 {@code 1=0}，fail-closed）。
+     */
+    public Set<Long> resolveDeptIds(Long deptId) {
+        if (deptId == null) {
+            return Set.of();
+        }
+        List<SysDept> all = deptMapper.selectListByQuery(QueryWrapper.create());
+        java.util.Map<Long, List<Long>> children = new java.util.HashMap<>();
+        for (SysDept d : all) {
+            Long pid = d.getParentId();
+            if (pid != null) {
+                children.computeIfAbsent(pid, k -> new java.util.ArrayList<>()).add(d.getId());
+            }
+        }
+        Set<Long> result = new LinkedHashSet<>();
+        Deque<Long> queue = new ArrayDeque<>();
+        queue.add(deptId);
+        while (!queue.isEmpty()) {
+            Long cur = queue.poll();
+            if (result.add(cur)) {
+                List<Long> kids = children.get(cur);
+                if (kids != null) {
+                    queue.addAll(kids);
+                }
+            }
+        }
+        return result;
     }
 
     // ---------------- internals ----------------

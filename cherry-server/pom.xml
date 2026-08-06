@@ -44,6 +44,11 @@
         <bucket4j.version>8.19.0</bucket4j.version>
         <!-- JaCoCo：Boot 4.1 BOM 不再管理（4.x 移除），显式锁定；0.8.13 最新，JDK25 字节码(v69) 实跑核对 -->
         <jacoco.version>0.8.13</jacoco.version>
+
+        <!-- §15 测试开关：cherry.test.realmysql=true 启用真实 MySQL 集成测试（@EnabledIfSystemProperty 守护）。
+             默认 false 跳过；经 cherry-admin surefire systemPropertyVariables 转发到测试 JVM，
+             不经 -DargLine 传（-DargLine 会覆盖 prepare-agent 设的 jacoco agent，致覆盖率丢失） -->
+        <cherry.test.realmysql>false</cherry.test.realmysql>
     </properties>
 
     <dependencyManagement>
@@ -77,6 +82,18 @@
             <dependency>
                 <groupId>com.cherry</groupId>
                 <artifactId>cherry-framework-security</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <!-- P4 数据范围引擎（§3.1 DAG：datascope->api,core；system/admin 引使运行期生效） -->
+            <dependency>
+                <groupId>com.cherry</groupId>
+                <artifactId>cherry-framework-datascope</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <!-- P4 操作/登录审计日志（§3.1 DAG：log->api；system 引使 OperLogAspect/LogininforEvent 运行期生效） -->
+            <dependency>
+                <groupId>com.cherry</groupId>
+                <artifactId>cherry-framework-log</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <!-- P3 系统业务模块（§3.1 DAG：system -> framework-* + common；admin 引使运行期生效） -->

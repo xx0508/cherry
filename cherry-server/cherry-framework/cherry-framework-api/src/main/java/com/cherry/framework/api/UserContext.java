@@ -40,4 +40,27 @@ public record UserContext(
                 true
         );
     }
+
+    /**
+     * auth-lookup 作用域（{@code loadForLogin}/{@code loadByUserId} 推送，§3.3/§5.4/§16 不变量 b）。
+     *
+     * <p>与开放接口 app 作用域 {@code UserContext} 同范式：{@code dataScope=ALL} 短路 dept 注入（sys_user 受约束表
+     * 单表查询不触发 fail-closed）、{@code system=false} 不旁路租户（租户由 {@link TenantContextHolder} 接管）、
+     * {@code userId} 占位 {@code SYSTEM_USER_ID}（dialect 在 {@code ALL} 短路、不读 userId，故 loadForLogin 未知用户与
+     * loadByUserId 已知用户同值）。占位 userId <b>不参与审计</b>：后续 INSERT（sys_token/sys_logininfor）的 create_by
+     * 走各自 null->SYSTEM（§5 口径），不因占位泄漏落错值。作用域紧贴 lookup（push 仅包 SELECT、返回即 pop），§3.3。
+     */
+    public static UserContext authLookupScope() {
+        return new UserContext(
+                SecurityConstants.SYSTEM_USER_ID,
+                null,
+                "AUTH-LOOKUP",
+                null,
+                Set.of(),
+                DATA_SCOPE_ALL,
+                Set.of(),
+                Set.of(),
+                false
+        );
+    }
 }

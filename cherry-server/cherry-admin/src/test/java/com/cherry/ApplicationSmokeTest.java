@@ -4,6 +4,7 @@ import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.micrometer.tracing.Tracer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -23,8 +24,15 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>Boot 4.1 移除 TestRestTemplate/@AutoConfigureMockMvc，改用 Spring Framework {@link RestClient}（spring-web）。
  * H2（@DynamicPropertySource 最高优先级覆盖 dev datasource）+ 关 Flyway（smoke 不验迁移），
  * 无需 MySQL/Docker 即验 Boot 4.1 下 springdoc/micrometer-tracing/resilience4j 自动配置兼容性（Task #10/#11/#12）。
+ *
+ * <p>测试分阶（§15）：smoke 属「无 infra」阶（H2 datasource + FlexGlobalConfig 静态 dbType=H2），
+ * 与真实 MySQL 集成测试（cherry.test.realmysql=true，dbType=MYSQL）经 @EnabledIfSystemProperty 互斥分仓。
+ * 二者共 JVM 会致 FlexGlobalConfig 静态 dbType 被 H2 污染 -> DataScopeDialect（按 MYSQL 注册）被绕过
+ * （dialectMap[H2] 缺省回退 CommonsDialectImpl，§5.4）；分仓后 MySQL 阶 dbType 恒 MYSQL，dialect 生效。
+ * CI（§12/P8）欲两阶并跑：两次 mvn 调用（-Dcherry.test.realmysql=false / true），即天然 fork 隔离。
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@EnabledIfSystemProperty(named = "cherry.test.realmysql", matches = "false")
 class ApplicationSmokeTest {
 
     @DynamicPropertySource

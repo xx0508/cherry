@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.cherry</groupId>
+        <artifactId>cherry-framework</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>cherry-framework-log</artifactId>
+    <name>cherry-framework-log</name>
+    <description>操作/登录审计日志（§3 framework-log，P4）：@Log 注解 + OperLogAspect(@Around 发 OperLogEvent 经
+        DomainEventPublisher)、LogininforEvent；事件自携带 tenantId/userId 上下文，cherry-system listener 异步落库。
+        不依赖 framework-security/cherry-system（经 framework-api 端口 + Spring AOP，§3.1 DAG：log->api）</description>
+
+    <dependencies>
+        <!-- §3.1 DAG：log -> framework-api（DomainEventPublisher/CurrentUserProvider 端口）+ common -->
+        <dependency>
+            <groupId>com.cherry</groupId>
+            <artifactId>cherry-framework-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.cherry</groupId>
+            <artifactId>cherry-common</artifactId>
+        </dependency>
+        <!-- spring-context（@Component/@Configuration）+ spring-aop（@Aspect 代理基座，经 spring-context 传递） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+        <!-- aspectjweaver：@Aspect/@Around/ProceedingJoinPoint 运行期织入；触发 AopAutoConfiguration @EnableAspectJAutoProxy（§3 framework-log） -->
+        <dependency>
+            <groupId>org.aspectj</groupId>
+            <artifactId>aspectjweaver</artifactId>
+        </dependency>
+        <!-- RequestContextHolder/HttpServletRequest 取 operUrl/requestMethod/operIp（aspect 在 web 请求线程执行） -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <!-- oper_param/json_result JSON 序列化（敏感字段脱敏）；Boot 4.1 BOM 管 jackson-databind 3.x（tools.jackson，
+             Jackson 3），与 framework-security CherryRedisConfiguration 同口径；annotations 仍 com.fasterxml.jackson.annotation -->
+        <dependency>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

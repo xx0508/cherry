@@ -4,6 +4,8 @@ import com.cherry.common.core.PageQuery;
 import com.cherry.common.core.PageResult;
 import com.cherry.common.core.Result;
 import com.cherry.common.exception.BusinessException;
+import com.cherry.framework.log.BusinessType;
+import com.cherry.framework.log.Log;
 import com.cherry.system.domain.SysRole;
 import com.cherry.system.domain.vo.SysRoleDetailVo;
 import com.cherry.system.domain.vo.SysRoleVo;
@@ -80,6 +82,7 @@ public class SysRoleController {
     }
 
     @PostMapping
+    @Log(value = "角色管理", businessType = BusinessType.INSERT)
     @PreAuthorize("@pms.hasPermission('system:role:add')")
     public Result<Long> add(@RequestBody RoleBody body) {
         SysRole r = new SysRole();
@@ -92,6 +95,7 @@ public class SysRoleController {
     }
 
     @PutMapping
+    @Log(value = "角色管理", businessType = BusinessType.UPDATE)
     @PreAuthorize("@pms.hasPermission('system:role:edit')")
     public Result<Void> edit(@RequestBody RoleBody body) {
         if (body.id() == null) {
@@ -103,6 +107,7 @@ public class SysRoleController {
     }
 
     @DeleteMapping("/{roleIds}")
+    @Log(value = "角色管理", businessType = BusinessType.DELETE)
     @PreAuthorize("@pms.hasPermission('system:role:remove')")
     public Result<Void> remove(@PathVariable String roleIds) {
         roleService.delete(parseIds(roleIds));
@@ -112,6 +117,7 @@ public class SysRoleController {
     // ---------------- 子操作（§8） ----------------
 
     @PutMapping("/changeStatus")
+    @Log(value = "角色管理", businessType = BusinessType.UPDATE)
     @PreAuthorize("@pms.hasPermission('system:role:changeStatus')")
     public Result<Void> changeStatus(@RequestBody StatusBody body) {
         roleService.changeStatus(body.roleId(), body.status());
@@ -120,6 +126,7 @@ public class SysRoleController {
 
     /** 数据范围配置（§5.4/§8 dataScope：设 data_scope + 自定义部门集 + 踢受影响用户） */
     @PutMapping("/dataScope")
+    @Log(value = "角色管理", businessType = BusinessType.GRANT)
     @PreAuthorize("@pms.hasPermission('system:role:edit')")
     public Result<Void> dataScope(@RequestBody DataScopeBody body) {
         roleService.updateDataScope(body.roleId(), body.dataScope(), body.deptIds());
@@ -128,6 +135,7 @@ public class SysRoleController {
 
     /** 角色-菜单分配（§13 P3 角色-菜单：替换 sys_role_menu + 踢受影响用户，§5.4） */
     @PutMapping("/authRole")
+    @Log(value = "角色管理", businessType = BusinessType.GRANT)
     @PreAuthorize("@pms.hasPermission('system:role:edit')")
     public Result<Void> authRole(@RequestBody AuthRoleBody body) {
         roleService.updateRoleMenu(body.roleId(), body.menuIds());

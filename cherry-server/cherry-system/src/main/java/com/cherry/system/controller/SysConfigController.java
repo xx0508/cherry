@@ -4,6 +4,8 @@ import com.cherry.common.core.PageQuery;
 import com.cherry.common.core.PageResult;
 import com.cherry.common.core.Result;
 import com.cherry.common.exception.BusinessException;
+import com.cherry.framework.log.BusinessType;
+import com.cherry.framework.log.Log;
 import com.cherry.system.domain.SysConfig;
 import com.cherry.system.domain.vo.SysConfigVo;
 import com.cherry.system.service.SysConfigService;
@@ -70,6 +72,7 @@ public class SysConfigController {
     }
 
     @PostMapping
+    @Log(value = "参数设置", businessType = BusinessType.INSERT)
     @PreAuthorize("@pms.hasPermission('system:config:add')")
     public Result<Long> add(@RequestBody ConfigBody body) {
         SysConfig c = new SysConfig();
@@ -81,6 +84,7 @@ public class SysConfigController {
     }
 
     @PutMapping
+    @Log(value = "参数设置", businessType = BusinessType.UPDATE)
     @PreAuthorize("@pms.hasPermission('system:config:edit')")
     public Result<Void> edit(@RequestBody ConfigBody body) {
         if (body.id() == null) {
@@ -91,6 +95,7 @@ public class SysConfigController {
     }
 
     @DeleteMapping("/{ids}")
+    @Log(value = "参数设置", businessType = BusinessType.DELETE)
     @PreAuthorize("@pms.hasPermission('system:config:remove')")
     public Result<Void> remove(@PathVariable String ids) {
         for (Long id : parseIds(ids)) {
@@ -101,6 +106,7 @@ public class SysConfigController {
 
     /** 参数缓存刷新（§8 refreshCache；驱逐 config 命名缓存，§4.1/§10.2） */
     @PutMapping("/refreshCache")
+    @Log(value = "参数设置", businessType = BusinessType.CLEAN)
     @PreAuthorize("@pms.hasPermission('system:config:refreshCache')")
     public Result<Void> refreshCache() {
         configService.refreshCache();

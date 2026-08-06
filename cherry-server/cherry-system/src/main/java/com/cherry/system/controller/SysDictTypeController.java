@@ -4,6 +4,8 @@ import com.cherry.common.core.PageQuery;
 import com.cherry.common.core.PageResult;
 import com.cherry.common.core.Result;
 import com.cherry.common.exception.BusinessException;
+import com.cherry.framework.log.BusinessType;
+import com.cherry.framework.log.Log;
 import com.cherry.system.domain.SysDictType;
 import com.cherry.system.domain.vo.SysDictTypeVo;
 import com.cherry.system.service.SysDictService;
@@ -63,6 +65,7 @@ public class SysDictTypeController {
     }
 
     @PostMapping
+    @Log(value = "字典管理", businessType = BusinessType.INSERT)
     @PreAuthorize("@pms.hasPermission('system:dict:add')")
     public Result<Long> add(@RequestBody DictTypeBody body) {
         SysDictType t = new SysDictType();
@@ -73,6 +76,7 @@ public class SysDictTypeController {
     }
 
     @PutMapping
+    @Log(value = "字典管理", businessType = BusinessType.UPDATE)
     @PreAuthorize("@pms.hasPermission('system:dict:edit')")
     public Result<Void> edit(@RequestBody DictTypeBody body) {
         if (body.id() == null) {
@@ -83,6 +87,7 @@ public class SysDictTypeController {
     }
 
     @DeleteMapping("/{ids}")
+    @Log(value = "字典管理", businessType = BusinessType.DELETE)
     @PreAuthorize("@pms.hasPermission('system:dict:remove')")
     public Result<Void> remove(@PathVariable String ids) {
         for (Long id : parseIds(ids)) {
@@ -93,6 +98,7 @@ public class SysDictTypeController {
 
     /** 字典缓存刷新（§8 refreshCache；驱逐 dict 命名缓存，§4.1/§10.2） */
     @PutMapping("/refreshCache")
+    @Log(value = "字典管理", businessType = BusinessType.CLEAN)
     @PreAuthorize("@pms.hasPermission('system:dict:refreshCache')")
     public Result<Void> refreshCache() {
         dictService.refreshCache();

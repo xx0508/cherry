@@ -1,11 +1,13 @@
 package com.cherry.system.controller;
 
 import com.cherry.framework.api.CurrentUserProvider;
+import com.cherry.framework.api.DomainEventPublisher;
 import com.cherry.framework.api.TenantContextHolder;
 import com.cherry.framework.api.TokenPair;
 import com.cherry.framework.api.TokenRefreshException;
 import com.cherry.framework.api.UserContext;
 import com.cherry.framework.api.UserSessionPort;
+import com.cherry.framework.log.LogininforEvent;
 import com.cherry.framework.security.CherrySecurityProperties;
 import com.cherry.framework.security.captcha.CaptchaService;
 import com.cherry.framework.security.login.LoginAttemptService;
@@ -17,6 +19,7 @@ import com.cherry.system.domain.vo.UserInfoVo;
 import com.cherry.system.service.SysMenuService;
 import com.cherry.system.service.SysTenantService;
 import com.cherry.system.service.SysUserService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
@@ -28,6 +31,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -67,6 +72,7 @@ public class AuthController {
     private final SysMenuService menuService;
     private final UserSessionPort userSessionPort;
     private final CurrentUserProvider currentUserProvider;
+    private final DomainEventPublisher eventPublisher;
     private final CherrySecurityProperties properties;
     private final CaptchaService captchaService;
     private final LoginAttemptService loginAttemptService;
@@ -77,13 +83,15 @@ public class AuthController {
 
     public AuthController(SysTenantService tenantService, SysUserService userService, SysMenuService menuService,
                           UserSessionPort userSessionPort, CurrentUserProvider currentUserProvider,
-                          CherrySecurityProperties properties, CaptchaService captchaService,
-                          LoginAttemptService loginAttemptService, PasswordEncoder passwordEncoder) {
+                          DomainEventPublisher eventPublisher, CherrySecurityProperties properties,
+                          CaptchaService captchaService, LoginAttemptService loginAttemptService,
+                          PasswordEncoder passwordEncoder) {
         this.tenantService = tenantService;
         this.userService = userService;
         this.menuService = menuService;
         this.userSessionPort = userSessionPort;
         this.currentUserProvider = currentUserProvider;
+        this.eventPublisher = eventPublisher;
         this.properties = properties;
         this.captchaService = captchaService;
         this.loginAttemptService = loginAttemptService;
@@ -144,6 +152,7 @@ public class AuthController {
                 passwordEncoder.matches(password, dummyHash);
             }
             loginAttemptService.recordFailure(tenantId, username);   // 对全部 username 一致计数（§6.3）
+            recordLogininfor(tenantId, null, username, 1, "登录失败");   // userId=null -> create_by 落 SYSTEM（§5.2）
             return ResponseEntity.status(401).build();
         }
 
@@ -154,8 +163,10 @@ public class AuthController {
         try {
             pair = userSessionPort.login(uc);
         } catch (ConcurrentSessionLimitException e) {
+            recordLogininfor(tenantId, user.getId(), username, 1, "并发会话上限");
             return ResponseEntity.status(409).build();   // REJECT_NEW 策略 -> 409（§6.2）
         }
+        recordLogininfor(tenantId, user.getId(), username, 0, "登录成功");
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, refreshCookie(pair.refreshToken()).toString())
                 .body(new LoginResponse(pair.accessToken(), pair.expiresAt()));
@@ -180,9 +191,12 @@ public class AuthController {
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader) {
+        UserContext uc = currentUserProvider.current();   // authenticated、取真实操作者（§5.2）
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             userSessionPort.logout(authHeader.substring("Bearer ".length()).trim());
         }
+        recordLogininfor(uc != null ? uc.tenantId() : null, uc != null ? uc.userId() : null,
+                uc != null ? uc.username() : null, 0, "退出成功");
         return ResponseEntity.ok().build();
     }
 
@@ -227,5 +241,61 @@ public class AuthController {
                 .sameSite("Strict")
                 .maxAge(Duration.ofDays(7))
                 .build();
+    }
+
+    /**
+     * 记录登录日志（§5.2 {@code sys_logininfor}）：发 {@link LogininforEvent}，listener 异步落库。
+     * IP/UA 取当前请求；{@code userId=null}（登录失败/permitAll）-> {@code create_by} 落 SYSTEM_USER_ID（§5.2）。
+     */
+    private void recordLogininfor(Long tenantId, Long userId, String userName, int status, String msg) {
+        HttpServletRequest request = currentRequest();
+        String ua = request != null ? request.getHeader(HttpHeaders.USER_AGENT) : null;
+        eventPublisher.publish(new LogininforEvent(
+                tenantId, userId, userName,
+                request != null ? resolveIp(request) : null,
+                null,                       // login_location（无 IP2Region，P4 留空，§5.2）
+                parseBrowser(ua),            // browser（UA 简单解析，§5.2）
+                parseOs(ua),                 // os（UA 简单解析，§5.2）
+                status, msg, Instant.now()));
+    }
+
+    private HttpServletRequest currentRequest() {
+        var attrs = RequestContextHolder.getRequestAttributes();
+        return attrs instanceof ServletRequestAttributes sra ? sra.getRequest() : null;
+    }
+
+    /** 客户端真实 IP（X-Forwarded-For 链首 / X-Real-IP / remoteAddr） */
+    private String resolveIp(HttpServletRequest request) {
+        String ip = request.getHeader("X-Forwarded-For");
+        if (ip != null && !ip.isBlank()) {
+            int comma = ip.indexOf(',');
+            return comma > 0 ? ip.substring(0, comma).trim() : ip.trim();
+        }
+        ip = request.getHeader("X-Real-IP");
+        if (ip != null && !ip.isBlank()) {
+            return ip.trim();
+        }
+        return request.getRemoteAddr();
+    }
+
+    /** UA 简单解析-浏览器（§5.2；Edge 须先于 Chrome，UA 含 Chrome 子串） */
+    private String parseBrowser(String ua) {
+        if (ua == null) return null;
+        if (ua.contains("Edg/")) return "Edge";
+        if (ua.contains("Chrome/")) return "Chrome";
+        if (ua.contains("Firefox/")) return "Firefox";
+        if (ua.contains("Safari/")) return "Safari";
+        return null;
+    }
+
+    /** UA 简单解析-操作系统（§5.2） */
+    private String parseOs(String ua) {
+        if (ua == null) return null;
+        if (ua.contains("Windows")) return "Windows";
+        if (ua.contains("Android")) return "Android";
+        if (ua.contains("iPhone") || ua.contains("iPad")) return "iOS";
+        if (ua.contains("Mac")) return "Mac";
+        if (ua.contains("Linux")) return "Linux";
+        return null;
     }
 }

@@ -38,6 +38,18 @@
             <groupId>com.cherry</groupId>
             <artifactId>cherry-framework-security</artifactId>
         </dependency>
+        <!-- P4：数据范围引擎（§3.1 DAG：system -> framework-datascope[DataScopeTables.EXCLUDED 常量排除 dept 无关系统表；
+             sys_user 等业务表默认受约束]；buildUserContext 载入 dataScope/deptIdSet、DataScopeResolver 纯逻辑消费） -->
+        <dependency>
+            <groupId>com.cherry</groupId>
+            <artifactId>cherry-framework-datascope</artifactId>
+        </dependency>
+        <!-- P4：操作/登录审计日志（§3.1 DAG：system -> framework-log 接收 OperLogEvent/LogininforEvent 落库；
+             @Log 注解标注 CRUD 方法、OperLogEventListener 异步持久化 sys_oper_log） -->
+        <dependency>
+            <groupId>com.cherry</groupId>
+            <artifactId>cherry-framework-log</artifactId>
+        </dependency>
         <!-- §4.1 业务缓存自贡献：dict/config 贡献 CacheSpec bean（framework-cache 收集按名注册 Caffeine/Redis）。
              system -> cache 单向（cache 仅依赖 common，无环），§3.1 DAG。 -->
         <dependency>
@@ -49,6 +61,13 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+        <!-- jakarta.servlet-api：AuthController 取 HttpServletRequest（logininfor IP/UA 解析，§5.2）；
+             provided=运行期由 admin boot 壳的 tomcat 提供（framework-web 排除 starter-tomcat、servlet-api 不传递，同口径） -->
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <scope>provided</scope>
         </dependency>
 
         <!-- Lombok（entity @Data/@EqualsAndHashCode） -->

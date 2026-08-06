@@ -7,6 +7,7 @@ import com.cherry.framework.api.CurrentUserProvider;
 import com.cherry.framework.api.LoginUserLoadPort;
 import com.cherry.framework.api.TenantContextHolder;
 import com.cherry.framework.api.UserContext;
+import com.cherry.framework.api.UserContextHolder;
 import com.cherry.framework.api.UserSessionPort;
 import com.cherry.framework.security.CherrySecurityProperties;
 import com.cherry.system.domain.SysRole;
@@ -23,6 +24,7 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -64,6 +66,7 @@ public class SysUserService implements LoginUserLoadPort {
     private final SysUserMapper userMapper;
     private final SysRoleService roleService;
     private final SysMenuService menuService;
+    private final SysDeptService deptService;
     private final SysRoleDeptMapper roleDeptMapper;
     private final SysUserRoleMapper userRoleMapper;
     private final CherrySecurityProperties properties;
@@ -71,12 +74,13 @@ public class SysUserService implements LoginUserLoadPort {
     private final UserSessionPort userSessionPort;
 
     public SysUserService(SysUserMapper userMapper, SysRoleService roleService, SysMenuService menuService,
-                          SysRoleDeptMapper roleDeptMapper, SysUserRoleMapper userRoleMapper,
+                          SysDeptService deptService, SysRoleDeptMapper roleDeptMapper, SysUserRoleMapper userRoleMapper,
                           CherrySecurityProperties properties, PasswordEncoder passwordEncoder,
                           @Lazy UserSessionPort userSessionPort) {
         this.userMapper = userMapper;
         this.roleService = roleService;
         this.menuService = menuService;
+        this.deptService = deptService;
         this.roleDeptMapper = roleDeptMapper;
         this.userRoleMapper = userRoleMapper;
         this.properties = properties;
@@ -88,8 +92,11 @@ public class SysUserService implements LoginUserLoadPort {
 
     @Override
     public UserContext loadByUserId(Long userId) {
-        // caller（TokenService）已 runAsTenant；Flex 自动过滤 tenant_id + isLogicDelete
-        SysUser user = userMapper.selectOneById(userId);
+        // caller（TokenService）已 runAsTenant；Flex 自动过滤 tenant_id + isLogicDelete。
+        // sys_user 受约束表：经 forSelectByQuery（§5.4），无 auth-lookup 作用域则 fail-closed；
+        // selectOneByQuery（不走 selectById 捷径）保证经 dialect，§5.4 查后改 load 纪律。
+        SysUser user = UserContextHolder.runAsAuthLookup(() ->
+                userMapper.selectOneByQuery(QueryWrapper.create().where(SYS_USER.ID.eq(userId))));
         if (user == null || (user.getStatus() != null && user.getStatus() == 1)) {
             return null;   // 停用/软删 -> null（§3.3）
         }
@@ -101,14 +108,18 @@ public class SysUserService implements LoginUserLoadPort {
     /**
      * 登录候选加载（§6.3）。tenant 内按 username 取；停用 / {@code __system__} 无密码 / 未找到 -> 返 null
      * （等时化由 AuthController dummy BCrypt 兜底，§6.3）。内部 {@code runAsTenant} 自闭环。
+     *
+     * <p>sys_user 受约束表（§5.4）：经 dialect {@code forSelectByQuery}，登录期无真实 UserContext ->
+     * 推送 {@code authLookupScope}（dataScope=ALL 短路 dept 注入）防 fail-closed，§3.3/§16 不变量 b。
      */
     public SysUser loadForLogin(Long tenantId, String username) {
         if (tenantId == null || username == null || username.isBlank()) {
             return null;
         }
         return TenantContextHolder.runAsTenant(tenantId, () -> {
-            SysUser user = userMapper.selectOneByQuery(
-                    QueryWrapper.create().where(SYS_USER.USER_NAME.eq(username)));
+            SysUser user = UserContextHolder.runAsAuthLookup(() ->
+                    userMapper.selectOneByQuery(
+                            QueryWrapper.create().where(SYS_USER.USER_NAME.eq(username))));
             if (user == null) {
                 return null;
             }
@@ -128,8 +139,11 @@ public class SysUserService implements LoginUserLoadPort {
      * <ul>
      *   <li>roles：经 sys_user_role 取 role_key 集（供超管判定）。</li>
      *   <li>perms：经 sys_user_role -> sys_role_menu -> sys_menu 取权限码 union（§6.2）。</li>
-     *   <li>dataScope：超管=ALL；否则多角色取最宽（min data_scope，1=全部最宽，§6.2）。</li>
-     *   <li>deptIdSet：data_scope=2 自定义部门集（sys_role_dept，§5.4）。</li>
+     *   <li>dataScope：超管=ALL；否则多角色取最宽（min data_scope：1=全部最宽、2/3/4=dept 维度、5=仅本人，
+     *       §6.2/§5.4）。无角色 -> SELF（5，fail-closed、P4 精化）。</li>
+     *   <li>deptIdSet：dept 维度角色（2/3/4）的部门集 union（2=sys_role_dept、3=user.deptId、
+     *       4=本部门及以下子树 {@link SysDeptService#resolveDeptIds}，§5.4）；ALL/SELF 角色不贡献。
+     *       dept 维度角色在 deptIdSet 空时经 dialect 落 {@code 1=0}（fail-closed、暴露角色未配部门）。</li>
      * </ul>
      */
     public UserContext buildUserContext(SysUser user) {
@@ -151,7 +165,7 @@ public class SysUserService implements LoginUserLoadPort {
             dataScope = UserContext.DATA_SCOPE_ALL;
             deptIdSet = Set.of();
         } else if (roles.isEmpty()) {
-            dataScope = UserContext.DATA_SCOPE_ALL;   // 无角色默认全部（P3 占位、P4 精化）
+            dataScope = 5;   // 无角色 -> 仅本人（fail-closed、P4 精化；@pms 已挡端点，SELF 为兜底）
             deptIdSet = Set.of();
         } else {
             dataScope = roles.stream()
@@ -159,7 +173,7 @@ public class SysUserService implements LoginUserLoadPort {
                     .filter(Objects::nonNull)
                     .mapToInt(Integer::intValue)
                     .min().orElse(UserContext.DATA_SCOPE_ALL);
-            deptIdSet = collectDeptIds(roles);
+            deptIdSet = resolveDeptIdSet(user, roles);
         }
         return new UserContext(userId, tenantId, user.getUserName(), user.getDeptId(),
                 deptIdSet, dataScope, roleKeys, perms, false);
@@ -339,17 +353,41 @@ public class SysUserService implements LoginUserLoadPort {
         return roleKeys != null && roleKeys.contains(properties.getSuperAdminRoleKey());
     }
 
-    /** data_scope=2 自定义部门集（跨用户所有 data_scope=2 角色的 sys_role_dept，§5.4） */
-    private Set<Long> collectDeptIds(List<SysRole> roles) {
-        Set<Long> customRoleIds = roles.stream()
-                .filter(r -> r.getDataScope() != null && r.getDataScope() == 2)
-                .map(SysRole::getId)
-                .collect(Collectors.toSet());
-        if (customRoleIds.isEmpty()) {
-            return Set.of();
+    /**
+     * dept 维度部门集（data_scope 2/3/4 的 union，§5.4）：
+     * <ul>
+     *   <li>2 CUSTOM：{@code sys_role_dept} 配置的部门。</li>
+     *   <li>3 DEPT：用户自身 {@code dept_id}。</li>
+     *   <li>4 DEPT_AND_CHILD：用户部门子树（{@link SysDeptService#resolveDeptIds}）。</li>
+     * </ul>
+     * 1（ALL）/5（SELF）不贡献 dept 维度（ALL 经 dialect 短路、SELF 走 create_by）。
+     * 取宽口径 union（任一 dept 维度角色即注入 dept_id IN (...)，§6.2）。
+     */
+    private Set<Long> resolveDeptIdSet(SysUser user, List<SysRole> roles) {
+        Set<Long> result = new HashSet<>();
+        for (SysRole role : roles) {
+            Integer ds = role.getDataScope();
+            if (ds == null) {
+                continue;
+            }
+            switch (ds) {
+                case 2 -> result.addAll(customDeptIds(role.getId()));
+                case 3 -> {
+                    if (user.getDeptId() != null) {
+                        result.add(user.getDeptId());
+                    }
+                }
+                case 4 -> result.addAll(deptService.resolveDeptIds(user.getDeptId()));
+                default -> { /* 1 ALL / 5 SELF：不贡献 dept 维度 */ }
+            }
         }
+        return result;
+    }
+
+    /** data_scope=2 自定义部门集（单角色 sys_role_dept，§5.4） */
+    private Set<Long> customDeptIds(Long roleId) {
         return roleDeptMapper.selectListByQuery(
-                        QueryWrapper.create().where(SYS_ROLE_DEPT.ROLE_ID.in(customRoleIds)))
+                        QueryWrapper.create().where(SYS_ROLE_DEPT.ROLE_ID.eq(roleId)))
                 .stream()
                 .map(SysRoleDept::getDeptId)
                 .collect(Collectors.toSet());

@@ -51,8 +51,22 @@ public final class UserContextHolder {
 
     /** 推送系统作用域执行（跨租户、审计填 SYSTEM_USER_ID、datascope 短路，§3.3/§5.4） */
     public static <T> T runAsSystem(Supplier<T> action) {
+        return runAs(UserContext.systemScope(), action);
+    }
+
+    /**
+     * 推送 auth-lookup 作用域执行（{@code loadForLogin}/{@code loadByUserId}：sys_user 受约束表单表 SELECT
+     * 经 dialect forSelectByQuery，无作用域则 fail-closed；{@code dataScope=ALL} 短路 dept 注入，§3.3/§5.4/§16 b）。
+     * 作用域紧贴 lookup（push 仅包 SELECT、返回即 pop），finally 恢复；占位 userId 不参与审计。
+     */
+    public static <T> T runAsAuthLookup(Supplier<T> action) {
+        return runAs(UserContext.authLookupScope(), action);
+    }
+
+    /** 共用推送-恢复骨架（prev 非 null 恢复、null 清空，防虚拟线程 ThreadLocal 泄漏，§10.1） */
+    private static <T> T runAs(UserContext scope, Supplier<T> action) {
         UserContext prev = HOLDER.get();
-        HOLDER.set(UserContext.systemScope());
+        HOLDER.set(scope);
         try {
             return action.get();
         } finally {

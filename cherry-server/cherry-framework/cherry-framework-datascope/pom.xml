@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.cherry</groupId>
+        <artifactId>cherry-framework</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>cherry-framework-datascope</artifactId>
+    <name>cherry-framework-datascope</name>
+    <description>数据范围引擎（§5.4，P4）：DataScopeDialect extends CommonsDialectImpl 重写 forSelectByQuery，
+        经 CPI.getQueryTables 取表、剔除 DataScopeTables.EXCLUDED 排除常量后对单表 SELECT 注入 dept_id IN(...)/create_by=?；
+        QueryWrapper.and 参数化 ? 绑定（非 ${}）；null UserContext fail-closed 抛 DataScopeContextRequiredException；
+        经 CurrentUserProvider 取上下文、不依赖 framework-security/cherry-system（DIP，§3.1 DAG：datascope->api,core）</description>
+
+    <dependencies>
+        <!-- §3.1 DAG：datascope -> framework-api（CurrentUserProvider 端口）+ framework-core（mybatis-flex 类型：
+             CommonsDialectImpl/CPI/QueryWrapper/QueryTable/QueryColumn/RawQueryCondition/DialectFactory/DbType/SqlConnector/
+             FlexGlobalConfig/MyBatisFlexCustomizer 经 mybatis-flex-spring-boot4-starter 传递） -->
+        <dependency>
+            <groupId>com.cherry</groupId>
+            <artifactId>cherry-framework-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.cherry</groupId>
+            <artifactId>cherry-framework-core</artifactId>
+        </dependency>
+        <!-- Lombok -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

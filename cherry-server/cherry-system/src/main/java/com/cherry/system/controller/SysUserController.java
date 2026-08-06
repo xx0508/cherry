@@ -4,6 +4,8 @@ import com.cherry.common.core.PageQuery;
 import com.cherry.common.core.PageResult;
 import com.cherry.common.core.Result;
 import com.cherry.common.exception.BusinessException;
+import com.cherry.framework.log.BusinessType;
+import com.cherry.framework.log.Log;
 import com.cherry.system.domain.SysUser;
 import com.cherry.system.domain.vo.SysUserVo;
 import com.cherry.system.service.SysUserService;
@@ -80,6 +82,7 @@ public class SysUserController {
     }
 
     @PostMapping
+    @Log(value = "用户管理", businessType = BusinessType.INSERT)
     @PreAuthorize("@pms.hasPermission('system:user:add')")
     public Result<Long> add(@RequestBody UserBody body) {
         SysUser u = new SysUser();
@@ -97,6 +100,7 @@ public class SysUserController {
     }
 
     @PutMapping
+    @Log(value = "用户管理", businessType = BusinessType.UPDATE)
     @PreAuthorize("@pms.hasPermission('system:user:edit')")
     public Result<Void> edit(@RequestBody UserBody body) {
         if (body.id() == null) {
@@ -108,6 +112,7 @@ public class SysUserController {
     }
 
     @DeleteMapping("/{userIds}")
+    @Log(value = "用户管理", businessType = BusinessType.DELETE)
     @PreAuthorize("@pms.hasPermission('system:user:remove')")
     public Result<Void> remove(@PathVariable String userIds) {
         userService.delete(parseIds(userIds));
@@ -117,6 +122,7 @@ public class SysUserController {
     // ---------------- 子操作（§8） ----------------
 
     @PutMapping("/resetPwd")
+    @Log(value = "用户管理", businessType = BusinessType.UPDATE)
     @PreAuthorize("@pms.hasPermission('system:user:resetPwd')")
     public Result<Void> resetPwd(@RequestBody ResetPwdBody body) {
         userService.resetPwd(body.userId(), body.password());
@@ -124,6 +130,7 @@ public class SysUserController {
     }
 
     @PutMapping("/changeStatus")
+    @Log(value = "用户管理", businessType = BusinessType.UPDATE)
     @PreAuthorize("@pms.hasPermission('system:user:changeStatus')")
     public Result<Void> changeStatus(@RequestBody StatusBody body) {
         userService.changeStatus(body.userId(), body.status());
@@ -132,6 +139,7 @@ public class SysUserController {
 
     /** 用户-角色分配（§8 authRole 子操作；踢该用户重登生效，§5.4） */
     @PutMapping("/authRole")
+    @Log(value = "用户管理", businessType = BusinessType.GRANT)
     @PreAuthorize("@pms.hasPermission('system:user:edit')")
     public Result<Void> authRole(@RequestBody AuthRoleBody body) {
         userService.authRole(body.userId(), body.roleIds());

@@ -33,6 +33,17 @@
             <groupId>com.cherry</groupId>
             <artifactId>cherry-framework-security</artifactId>
         </dependency>
+        <!-- P4：数据范围引擎（DataScopeDialect 经 forSelectByQuery 注入 dept_id IN(...)/create_by=?；
+             admin 作启动壳引使 framework-datascope 的 DataScopeConfig（MyBatisFlexCustomizer 注册 dialect）运行期生效 -->
+        <dependency>
+            <groupId>com.cherry</groupId>
+            <artifactId>cherry-framework-datascope</artifactId>
+        </dependency>
+        <!-- P4：操作/登录审计日志（OperLogAspect @Around @Log 发 OperLogEvent；admin 引使切面 + AopAutoConfiguration 运行期生效） -->
+        <dependency>
+            <groupId>com.cherry</groupId>
+            <artifactId>cherry-framework-log</artifactId>
+        </dependency>
         <!-- P3：系统业务模块（user/role/menu/dept/dict/config/tenant CRUD + 真实登录 AuthController 内聚）；
              admin 作启动壳引使运行期生效（@MapperScan(markerInterface=BaseMapper) + com.cherry.** 组件扫描自动收纳） -->
         <dependency>
@@ -100,7 +111,7 @@
         </dependency>
         <!-- Flyway 12.4.0（Boot 管；§5 迁移）。⚠ Boot 4.1 把 FlywayAutoConfiguration 从
              spring-boot-autoconfigure 拆进独立模块 spring-boot-flyway；只放 flyway-core
-             引擎但缺自动配置 glue → Flyway 永不激活（debug 报告里 FlywayAutoConfiguration 缺席证实）。
+             引擎但缺自动配置 glue -> Flyway 永不激活（debug 报告里 FlywayAutoConfiguration 缺席证实）。
              故须 spring-boot-flyway（auto-config + 传递 flyway-core）+ flyway-mysql（Flyway 10+ DB 方言模块）。 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -127,7 +138,7 @@
 
         <!-- §11 结构化日志 traceId/MDC：Boot 4.1 tracing auto-config 已迁出 actuator-autoconfigure 至独立
              spring-boot-micrometer-tracing 模块；OTel 变体 jar 一体带入 auto-config + OTel SDK（BOM 管 4.1.0）。
-             ⚠ 桥实现 micrometer-tracing-bridge-otel 必须单独引入（提供 OtelTracer 类，否则 auto-config 条件失败 → NoopTracer 兜底 → traceId 空）。BOM 经 micrometer-tracing-bom 管 1.7.0。 -->
+             ⚠ 桥实现 micrometer-tracing-bridge-otel 必须单独引入（提供 OtelTracer 类，否则 auto-config 条件失败 -> NoopTracer 兜底 -> traceId 空）。BOM 经 micrometer-tracing-bom 管 1.7.0。 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-micrometer-tracing-opentelemetry</artifactId>
@@ -177,7 +188,23 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
-            <!-- §15 JaCoCo 覆盖率报告（P0 无阈值；test 阶段生成 site/jacoco） -->
+            <!-- §15 surefire：转发 cherry.test.realmysql 到测试 JVM（@EnabledIfSystemProperty 守护真实 MySQL 集成测试）。
+                 argLine 沿用 Boot 默认 @{argLine}（含 prepare-agent 注入的 jacoco agent），故不经 -DargLine 传 realmysql -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables>
+                        <cherry.test.realmysql>${cherry.test.realmysql}</cherry.test.realmysql>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+            <!-- §15/§11 JaCoCo 覆盖率：
+                 prepare-agent 仪器化 cherry-admin 测试 JVM 全部加载类（exec 含跨模块覆盖：system/framework-* 在测试类路径）；
+                 report-aggregate（integration-test 阶段，先于 failsafe IT）聚合本模块+依赖类目录 -> 全工程覆盖率报告
+                 site/jacoco-aggregate/jacoco.csv（§11 可见性 + 供 CoverageGateIT 门槛校验）。
+                 注：jacoco:check 无法跨模块聚合（centralized tests 下仅见本模块 outputDirectory 即 cherry-admin 壳类，恒通过），
+                 故门槛校验改由 CoverageGateIT 解析聚合 CSV 实现（§12.1 P4 覆盖率门槛生效）。 -->
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
@@ -189,10 +216,31 @@
                         </goals>
                     </execution>
                     <execution>
-                        <id>report</id>
-                        <phase>test</phase>
+                        <id>aggregate-report</id>
+                        <phase>integration-test</phase>
                         <goals>
-                            <goal>report</goal>
+                            <goal>report-aggregate</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- §11/§12.1 覆盖率门槛（P4 起生效）：failsafe 在 integration-test 阶段运行 CoverageGateIT
+                 （默认 **/*IT.java），读取上方 report-aggregate 先产出的 jacoco.csv，校验整体 LINE 回归基线
+                 + 关键模块（数据范围/缓存/审计 §11「关键模块要求更高」）更高下限。
+                 跨平台（JVM）：本地 mvn verify 与 CI 同构。纯 Java（无 groovy/JSR-223 引擎依赖，JDK25 原生）。 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables>
+                        <cherry.test.realmysql>${cherry.test.realmysql}</cherry.test.realmysql>
+                    </systemPropertyVariables>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
                         </goals>
                     </execution>
                 </executions>

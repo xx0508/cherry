@@ -2,6 +2,8 @@ package com.cherry.system.controller;
 
 import com.cherry.common.core.Result;
 import com.cherry.common.exception.BusinessException;
+import com.cherry.framework.log.BusinessType;
+import com.cherry.framework.log.Log;
 import com.cherry.system.domain.SysMenu;
 import com.cherry.system.domain.vo.SysMenuVo;
 import com.cherry.system.domain.vo.TreeSelectVo;
@@ -58,6 +60,7 @@ public class SysMenuController {
     }
 
     @PostMapping
+    @Log(value = "菜单管理", businessType = BusinessType.INSERT)
     @PreAuthorize("@pms.hasPermission('system:menu:add')")
     public Result<Long> add(@RequestBody MenuBody body) {
         SysMenu m = new SysMenu();
@@ -66,6 +69,7 @@ public class SysMenuController {
     }
 
     @PutMapping
+    @Log(value = "菜单管理", businessType = BusinessType.UPDATE)
     @PreAuthorize("@pms.hasPermission('system:menu:edit')")
     public Result<Void> edit(@RequestBody MenuBody body) {
         if (body.id() == null) {
@@ -78,6 +82,7 @@ public class SysMenuController {
     }
 
     @DeleteMapping("/{menuId}")
+    @Log(value = "菜单管理", businessType = BusinessType.DELETE)
     @PreAuthorize("@pms.hasPermission('system:menu:remove')")
     public Result<Void> remove(@PathVariable Long menuId) {
         menuService.delete(menuId);

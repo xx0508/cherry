@@ -14,7 +14,7 @@
     <artifactId>cherry-framework</artifactId>
     <packaging>pom</packaging>
     <name>cherry-framework</name>
-    <description>基础设施聚合 POM（§3 树）：api/core/cache/web（本 P1）+ security(P2)/datascope(P4)/log(P4)/openapi(P5) 随阶段补</description>
+    <description>基础设施聚合 POM（§3 树）：api/core/cache/web（P1）+ security(P2) + datascope(P4) + log(P4) + openapi(P5) 随阶段补</description>
 
     <modules>
         <module>cherry-framework-api</module>
@@ -22,5 +22,7 @@
         <module>cherry-framework-cache</module>
         <module>cherry-framework-web</module>
         <module>cherry-framework-security</module>
+        <module>cherry-framework-datascope</module>
+        <module>cherry-framework-log</module>
     </modules>
 </project>

@@ -39,6 +39,11 @@ public class LoginAttemptService {
         counter.clear(key(tenantId, username));
     }
 
+    /** 管理员解锁（§8 {@code monitor:logininfor:unlock} reset-fail）：清登录失败计数（同 clearOnSuccess 口径，非登录成功触发）。 */
+    public void reset(Long tenantId, String username) {
+        counter.clear(key(tenantId, username));
+    }
+
     private String key(Long tenantId, String username) {
         return tenantId + ":" + username;
     }

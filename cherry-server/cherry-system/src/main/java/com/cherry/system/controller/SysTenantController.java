@@ -4,6 +4,8 @@ import com.cherry.common.core.PageQuery;
 import com.cherry.common.core.PageResult;
 import com.cherry.common.core.Result;
 import com.cherry.common.exception.BusinessException;
+import com.cherry.framework.log.BusinessType;
+import com.cherry.framework.log.Log;
 import com.cherry.system.domain.SysTenant;
 import com.cherry.system.domain.vo.SysTenantVo;
 import com.cherry.system.service.SysTenantService;
@@ -70,6 +72,7 @@ public class SysTenantController {
 
     /** onboarding（§5.3）：建租户 + 初始 admin + 租户管理员角色 + 菜单分配 */
     @PostMapping
+    @Log(value = "租户管理", businessType = BusinessType.INSERT)
     @PreAuthorize("@pms.hasPermission('system:tenant:add')")
     public Result<Long> add(@RequestBody TenantBody body) {
         SysTenant t = new SysTenant();
@@ -83,6 +86,7 @@ public class SysTenantController {
     }
 
     @PutMapping
+    @Log(value = "租户管理", businessType = BusinessType.UPDATE)
     @PreAuthorize("@pms.hasPermission('system:tenant:edit')")
     public Result<Void> edit(@RequestBody TenantBody body) {
         if (body.id() == null) {
@@ -93,6 +97,7 @@ public class SysTenantController {
     }
 
     @DeleteMapping("/{ids}")
+    @Log(value = "租户管理", businessType = BusinessType.DELETE)
     @PreAuthorize("@pms.hasPermission('system:tenant:remove')")
     public Result<Void> remove(@PathVariable String ids) {
         tenantService.delete(parseIds(ids));
