@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.cherry</groupId>
+        <artifactId>cherry-framework</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>cherry-framework-openapi</artifactId>
+    <name>cherry-framework-openapi</name>
+    <description>开放接口鉴权链（§3.1/§6.4，P5）：/openapi SecurityFilterChain 自有(AppAuthFilter[HMAC+nonce+timestamp 防重放]+OpenApiAuthorizationManager[sys_app_api 矩阵]+per-app 限流)+@OpenApi 启动扫描+幂等键；经 framework-api 端口(AppCredentialPort/OpenApiAuthPort/OpenApiRegistryPort)向 cherry-system 取数据，编译期不依赖 cherry-system/framework-security/framework-cache</description>
+
+    <dependencies>
+        <!-- §3.1 DAG：framework-openapi -> framework-api（端口）, framework-core（RateLimiter SPI + spring-context 传递 CacheManager）, common（常量） -->
+        <dependency>
+            <groupId>com.cherry</groupId>
+            <artifactId>cherry-framework-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.cherry</groupId>
+            <artifactId>cherry-framework-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.cherry</groupId>
+            <artifactId>cherry-common</artifactId>
+        </dependency>
+
+        <!-- Spring Security 7（经 Boot 4.1 BOM）：/openapi SecurityFilterChain/HttpSecurity/AuthorizationManager
+             §3.1：openapi 需 SecurityFilterChain/AuthorizationManager 等 spring-security 类型，走外部依赖、不经 framework-security 模块（互不引用，§3.1/§3.2） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <!-- AppAuthFilter/OpenApiRateLimitFilter 编译期 jakarta.servlet.Filter；provided=运行期由 admin 的 tomcat 提供 -->
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <!-- §10.3 @Idempotent AOP 切面（aspectjweaver：@Aspect/@Around 运行期织入；Boot 4 已移除 starter-aop，spring-aop 经 starter-security->spring-context 传递，与 framework-log 同口径） -->
+        <dependency>
+            <groupId>org.aspectj</groupId>
+            <artifactId>aspectjweaver</artifactId>
+        </dependency>
+        <!-- Lombok -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

@@ -7,6 +7,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 安全配置（§6.2/§6.3，{@code cherry.security.*}）。
@@ -64,6 +65,18 @@ public class CherrySecurityProperties {
 
     /** 限流配额（§4.3/§6.3，P2b-2） */
     private RateLimit rateLimit = new RateLimit();
+
+    /**
+     * 开放接口 app_secret at-rest AES 密钥（§3.3/§6.4/§10.2 seam）。
+     *
+     * <p>map：key_version(整数) -> base64 编码的 AES-256 密钥（32 字节解码后）。支持多版本共存：
+     * 按 {@code sys_app.app_secret_key_version} 选密钥解密、新写入用最新版（渐进 re-encrypt、轮换 runbook，§10.2）。
+     *
+     * <p><b>密钥经 env/外部配置注入、不入代码库</b>（零硬编码密钥硬约束，§10.2）：
+     * {@code cherry.security.app-secret-aes-keys.{1}=base64...}，dev 用 env 占位默认（非真实密钥）。
+     * v1 schema 留版本字段、可不实现轮换但须留机制（§10.2）。
+     */
+    private Map<Integer, String> appSecretAesKeys = new java.util.LinkedHashMap<>();
 
     public enum ConcurrentSessionPolicy {
         /** 踢最旧会话（按 create_time，per-token revoke，默认） */

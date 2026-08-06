@@ -1,6 +1,7 @@
 package com.cherry.archunit;
 
 import com.cherry.CherryAdminApplication;
+import com.cherry.framework.openapi.annotation.OpenApi;
 import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
@@ -162,6 +163,27 @@ class CherryArchitectureTest {
             methods().that().areAnnotatedWith(PreAuthorize.class)
                     .should(havePmsInPreAuthorize())
                     .because("§6.1 @PreAuthorize SPEL 须经 @pms 谓词判定（统一 RBAC 入口），禁裸 SPEL/hasRole/hasAuthority 绕过");
+
+    /** P5 framework-openapi -> framework-api/core（§3.1 DAG）：自有 AppAuthFilter/OpenApiAuthorizationManager/
+     *  RateLimitFilter，与 security 互不依赖、不反向 cache/web/datascope/log/system（经端口回桥 system，§3.2/§6.4）。 */
+    @ArchTest
+    static final ArchRule openapi_dep_boundary =
+            noClasses().that().resideInAPackage("com.cherry.framework.openapi..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "com.cherry.framework.security..",
+                            "com.cherry.framework.cache..",
+                            "com.cherry.framework.web..",
+                            "com.cherry.framework.datascope..",
+                            "com.cherry.framework.log..",
+                            "com.cherry.system..")
+                    .because("framework-openapi -> framework-api/core（§3.1 DAG），自有 AppAuthFilter/OpenApiAuthorizationManager/RateLimitFilter，与 security 互不依赖、不反向 cache/web/datascope/log/system（经端口回桥 system，§3.2/§6.4）");
+
+    /** §6.4 @OpenApi 方法禁 @PreAuthorize：app 鉴权无 SecurityContext，授权经 OpenApiAuthorizationManager + sys_app_api 矩阵（非 @pms）。 */
+    @ArchTest
+    static final ArchRule openapi_methods_not_preAuthorize =
+            noMethods().that().areAnnotatedWith(OpenApi.class)
+                    .should().beAnnotatedWith(PreAuthorize.class)
+                    .because("§6.4 开放接口 app 鉴权无 SecurityContext，授权经 OpenApiAuthorizationManager + sys_app_api 矩阵，禁 @PreAuthorize/@pms");
 
     private static ArchCondition<JavaMethod> havePmsInPreAuthorize() {
         return new ArchCondition<JavaMethod>("SPEL 含 @pms. 谓词（§6.1 统一 RBAC 入口）") {

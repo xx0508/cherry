@@ -23,6 +23,23 @@ public final class TenantContextHolder {
         return HOLDER.get();
     }
 
+    /**
+     * 直接置当前租户上下文（§3.3）。供请求期跨方法传递租户且无法用 {@link #runAsTenant} 包裹的场景
+     * （如 {@code AppAuthFilter} 解析出 app.tenantId 后须贯穿 {@code chain.doFilter}--后者抛 checked、
+     * 无法进 {@code Supplier} lambda；与 {@code UserContextHolder.set} 同模式）。
+     * 调用方 finally 须 {@link #clear()} 或经 {@link #apply(Object[])} 恢复 prev 防 ThreadLocal 泄漏（§10.1）。
+     *
+     * @param tenantIds {@code new Object[]{tenantId}} 单租户；{@link #CROSS_TENANT} 跨租户；勿传 null（用 clear）
+     */
+    public static void set(Object[] tenantIds) {
+        HOLDER.set(tenantIds);
+    }
+
+    /** 清当前租户上下文（{@code AppAuthFilter} finally，防虚拟线程 ThreadLocal 泄漏，§10.1） */
+    public static void clear() {
+        HOLDER.remove();
+    }
+
     /** 异步传播：捕获当前租户数组（可为 null），§3.3 TaskDecorator */
     public static Object[] snapshot() {
         return HOLDER.get();

@@ -56,6 +56,12 @@
             <groupId>com.cherry</groupId>
             <artifactId>cherry-framework-cache</artifactId>
         </dependency>
+        <!-- §6.4 开放接口示例控制器 OpenApiController 用 @OpenApi/@Idempotent 注解（framework-openapi）。
+             system -> openapi 单向（openapi 仅依赖 api/core，无环），§3.1 DAG。 -->
+        <dependency>
+            <groupId>com.cherry</groupId>
+            <artifactId>cherry-framework-openapi</artifactId>
+        </dependency>
 
         <!-- @Valid 校验（Boot 3+ starter-web 不传递 validation，§1） -->
         <dependency>

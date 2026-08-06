@@ -96,6 +96,12 @@
                 <artifactId>cherry-framework-log</artifactId>
                 <version>${project.version}</version>
             </dependency>
+            <!-- P5 开放接口鉴权链（§3.1 DAG：openapi->api,core；admin 引使 /openapi SecurityFilterChain + 幂等切面运行期生效） -->
+            <dependency>
+                <groupId>com.cherry</groupId>
+                <artifactId>cherry-framework-openapi</artifactId>
+                <version>${project.version}</version>
+            </dependency>
             <!-- P3 系统业务模块（§3.1 DAG：system -> framework-* + common；admin 引使运行期生效） -->
             <dependency>
                 <groupId>com.cherry</groupId>

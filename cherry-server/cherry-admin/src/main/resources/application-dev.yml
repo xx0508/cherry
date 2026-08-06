@@ -40,6 +40,16 @@ cherry:
   security:
     access-token-ttl: 2h
     refresh-token-ttl: 7d
+    # §3.3/§6.4/§10.2 app_secret at-rest AES-GCM 密钥（Map<版本,base64-32byte>；轮换/多版本共存）。
+    # dev 占位全零（显式非密钥），真实密钥经 APP_SECRET_AES_KEY_V1 env 提供（零硬编码、同 DB_PASSWORD 口径）。
+    app-secret-aes-keys:
+      "1": ${APP_SECRET_AES_KEY_V1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=}
+  # §6.4 开放接口链参数（CherryOpenApiProperties；时间窗/nonce 长度/默认限流配额）
+  openapi:
+    timestamp-window: 5m
+    nonce-min-length: 8
+    default-rate-qps: 10
+    default-rate-day: 10000
 
 logging:
   level:

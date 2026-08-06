@@ -63,4 +63,31 @@ public record UserContext(
                 false
         );
     }
+
+    /**
+     * 开放接口 app 作用域（{@code AppAuthFilter} 推送，§3.3/§6.4）。
+     *
+     * <p>app 鉴权无 {@code LoginUser}/{@code SecurityContext}，故由 {@code AppAuthFilter} 在
+     * {@code runAsTenant(app.tenantId)} 下经 {@link UserContextHolder} 推送本作用域：
+     * {@code dataScope=ALL} 短路 dept 注入（开放接口授权由 {@code sys_app_api} 矩阵承担、默认不受 dept 数据范围约束）、
+     * {@code system=false} 不旁路租户（租户由 {@link TenantContextHolder} 已接管）、
+     * {@code userId} 置 {@code sys_app.id}（BIGINT，供后续审计 {@code create_by}，§6.4）。
+     * finally 须配 {@link UserContextHolder#clear()} 防 ThreadLocal 泄漏（§10.1）。与 authLookupScope 同范式。
+     *
+     * @param appId     sys_app.id（app 作用域 userId、审计 create_by 占位，§6.4）
+     * @param tenantId  app 归属租户（冗余 TenantContextHolder、供审计上下文）
+     */
+    public static UserContext appScope(Long appId, Long tenantId) {
+        return new UserContext(
+                appId,
+                tenantId,
+                "APP",
+                null,
+                Set.of(),
+                DATA_SCOPE_ALL,
+                Set.of(),
+                Set.of(),
+                false
+        );
+    }
 }

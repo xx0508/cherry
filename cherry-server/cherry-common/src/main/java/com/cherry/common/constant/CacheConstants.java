@@ -34,6 +34,9 @@ public final class CacheConstants {
     /** 开放接口已用 nonce：TTL=时间戳窗口(±5min)防重放，Cache.putIfAbsent 原子 check-and-set，§4.1/§6.4（P5 始消费） */
     public static final String NONCE = "openapi:nonce";
 
+    /** 开放接口 app 凭证缓存（cherry-system 贡献 CacheSpec、TTL 10min；缓存密文记录、非 local-only，§3.3/§6.4） */
+    public static final String OPENAPI_CREDENTIAL = "openapi:credential";
+
     // ---- 反向索引（Redis SET，§4.2）----
 
     /** 踢人反向索引 key 前缀：{@code cherry:auth:user_tokens:{userId}}（SADD/SREM/SMEMBERS，redis 模式） */

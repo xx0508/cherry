@@ -24,5 +24,6 @@
         <module>cherry-framework-security</module>
         <module>cherry-framework-datascope</module>
         <module>cherry-framework-log</module>
+        <module>cherry-framework-openapi</module>
     </modules>
 </project>

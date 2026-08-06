@@ -44,6 +44,13 @@
             <groupId>com.cherry</groupId>
             <artifactId>cherry-framework-log</artifactId>
         </dependency>
+        <!-- P5：开放接口鉴权链（/openapi SecurityFilterChain：AppAuthFilter[HMAC+nonce] + OpenApiAuthorizationManager[sys_app_api]
+             + per-app 限流 + @OpenApi 扫描 + @Idempotent 幂等；admin 引使 filter chain + AOP 切面运行期生效。
+             经 framework-api 端口回桥 cherry-system 的 AppCredentialPort/OpenApiAuthPort/OpenApiRegistryPort 实现，§3.1/§6.4） -->
+        <dependency>
+            <groupId>com.cherry</groupId>
+            <artifactId>cherry-framework-openapi</artifactId>
+        </dependency>
         <!-- P3：系统业务模块（user/role/menu/dept/dict/config/tenant CRUD + 真实登录 AuthController 内聚）；
              admin 作启动壳引使运行期生效（@MapperScan(markerInterface=BaseMapper) + com.cherry.** 组件扫描自动收纳） -->
         <dependency>
