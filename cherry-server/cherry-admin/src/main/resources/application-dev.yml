@@ -54,6 +54,9 @@ springdoc:
     enabled: true
 
 # §12 Resilience4j 2.x（2.3.0 Boot4 兼容性实跑验证；P0 仅最小实例验自动配置）
+# §10.4 出站调用统经 Resilience4j 装饰（超时/熔断/重试/隔离）：cherry-default 实例覆盖 circuitbreaker/timelimiter/retry/bulkhead。
+# 出站方法经 @CircuitBreaker(name="cherry-default")+@Retry+@TimeLimiter+@Bulkhead 注解装饰（AOP aspect 由 resilience4j-spring-boot3 装配），
+# RestClient 经 CherryResilienceConfig 设 HTTP 超时（不裸调无超时客户端，§10.4）。
 resilience4j:
   circuitbreaker:
     configs:
@@ -63,6 +66,34 @@ resilience4j:
         minimum-number-of-calls: 5
         wait-duration-in-open-state: 10s
         permitted-number-of-calls-in-half-open-state: 3
+    instances:
+      cherry-default:
+        base-config: default
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 10s
+        cancel-running-future: true
+    instances:
+      cherry-default:
+        base-config: default
+  retry:
+    configs:
+      default:
+        max-attempts: 3
+        wait-duration: 500ms
+        retry-exceptions:
+          - java.io.IOException
+          - java.util.concurrent.TimeoutException
+          - org.springframework.web.client.ResourceAccessException
+    instances:
+      cherry-default:
+        base-config: default
+  bulkhead:
+    configs:
+      default:
+        max-concurrent-calls: 50
+        max-wait-duration: 0
     instances:
       cherry-default:
         base-config: default

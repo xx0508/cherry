@@ -18,8 +18,8 @@ INSERT INTO sys_user_role (id, tenant_id, user_id, role_id, create_by, update_by
 VALUES (1, 1, 2, 1, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0)
 ON DUPLICATE KEY UPDATE role_id = VALUES(role_id);
 
--- 超管角色(id=1) 授权路由菜单（seed M/C 菜单 1-7, 100-103）。
---   F 按钮权限码(1001-1034, §8) **不授予超管角色**：超管经 @pms 短路放行、不读 perms（§6.2），
+-- 超管角色(id=1) 授权路由菜单（seed M/C 菜单 1-8, 100-103）。
+--   F 按钮权限码(1001-1064, §8) **不授予超管角色**：超管经 @pms 短路放行、不读 perms（§6.2），
 --   授权仅为非超管角色消费；故超管 perms 仅含 :list（路由菜单 perms），CRUD 按钮 perms 缺省仍短路放行。
 INSERT INTO sys_role_menu (id, tenant_id, role_id, menu_id, create_by, update_by, create_time, update_time, deleted, version)
 VALUES
@@ -30,6 +30,7 @@ VALUES
     (15, 1, 1, 5,   1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
     (16, 1, 1, 6,   1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
     (17, 1, 1, 7,   1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (22, 1, 1, 8,   1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
     (18, 1, 1, 100, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
     (19, 1, 1, 101, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
     (20, 1, 1, 102, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),

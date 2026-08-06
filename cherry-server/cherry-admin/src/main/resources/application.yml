@@ -21,9 +21,20 @@ spring:
   autoconfigure:
     exclude:
       - org.springframework.boot.autoconfigure.cache.CacheAutoConfiguration
+  # §10.4 优雅关停：Boot 4 graceful shutdown + 阶段超时（部署/重启时不中断在途请求）
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  # §10.4 出站 HTTP 客户端全局超时（auto-configured RestClient.Builder/RestTemplate 经此设 connect/read 超时；
+  # 不裸调无超时客户端）。Resilience4j 装饰（熔断/重试/隔离）经 @CircuitBreaker/@Retry 注解，见 CherryResilienceConfig。
+  http:
+    clients:
+      connect-timeout: 5s
+      read-timeout: 10s
 
 server:
   port: 8080
+  # §10.4 优雅关停：graceful 使接收新请求 -> 等待在途请求完成（至 lifecycle.timeout-per-shutdown-phase）再停
+  shutdown: graceful
 
 management:
   endpoints:
@@ -46,3 +57,8 @@ logging:
   # §11 traceId/MDC：level 段附 traceId/spanId（micrometer-tracing-bridge-otel 填充 MDC；缺省显示 -）
   pattern:
     level: "%5p [%X{traceId:-},%X{spanId:-}]"
+
+# §10.1/§10.4 慢 SQL 日志阈值（SlowSqlInterceptor；超过阈值记 WARN + SQL，便于性能排查）
+cherry:
+  slow-sql:
+    threshold-ms: 500

@@ -15,6 +15,7 @@ VALUES
     (5,   1,   '部门管理', 4, 'dept',     'system/dept/index',  'C', 0, 0, 'system:dept:list',  'tree',    0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
     (6,   1,   '字典管理', 5, 'dict',     'system/dict/index',  'C', 0, 0, 'system:dict:list',  'dict',    0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
     (7,   1,   '参数设置', 6, 'config',   'system/config/index','C', 0, 0, 'system:config:list','edit',    0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (8,   1,   '租户管理', 7, 'tenant',   'system/tenant/index', 'C', 0, 0, 'system:tenant:list','tree',    0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
     (100, 0,   '系统监控', 2, '/monitor', NULL,                 'M', 0, 0, '',                  'monitor', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
     (101, 100, '在线用户', 1, 'online',   'monitor/online/index','C', 0, 0, 'monitor:online:list','online', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
     (102, 100, '操作日志', 2, 'operlog',  'monitor/operlog/index','C',0, 0, 'monitor:operlog:list','form',   0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
@@ -44,7 +45,24 @@ VALUES
     (1031, 5, '查询', 1, '', NULL, 'F', 0, 0, 'system:dept:query',   '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
     (1032, 5, '新增', 2, '', NULL, 'F', 0, 0, 'system:dept:add',    '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
     (1033, 5, '修改', 3, '', NULL, 'F', 0, 0, 'system:dept:edit',   '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
-    (1034, 5, '删除', 4, '', NULL, 'F', 0, 0, 'system:dept:remove', '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0)
+    (1034, 5, '删除', 4, '', NULL, 'F', 0, 0, 'system:dept:remove', '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    -- 字典(dict,6)
+    (1041, 6, '查询',     1, '', NULL, 'F', 0, 0, 'system:dict:query',        '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1042, 6, '新增',     2, '', NULL, 'F', 0, 0, 'system:dict:add',         '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1043, 6, '修改',     3, '', NULL, 'F', 0, 0, 'system:dict:edit',        '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1044, 6, '删除',     4, '', NULL, 'F', 0, 0, 'system:dict:remove',      '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1045, 6, '刷新缓存', 5, '', NULL, 'F', 0, 0, 'system:dict:refreshCache','#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    -- 配置(config,7)
+    (1051, 7, '查询',     1, '', NULL, 'F', 0, 0, 'system:config:query',        '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1052, 7, '新增',     2, '', NULL, 'F', 0, 0, 'system:config:add',         '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1053, 7, '修改',     3, '', NULL, 'F', 0, 0, 'system:config:edit',        '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1054, 7, '删除',     4, '', NULL, 'F', 0, 0, 'system:config:remove',      '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1055, 7, '刷新缓存', 5, '', NULL, 'F', 0, 0, 'system:config:refreshCache','#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    -- 租户(tenant,8)
+    (1061, 8, '查询', 1, '', NULL, 'F', 0, 0, 'system:tenant:query',   '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1062, 8, '新增', 2, '', NULL, 'F', 0, 0, 'system:tenant:add',    '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1063, 8, '修改', 3, '', NULL, 'F', 0, 0, 'system:tenant:edit',   '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1064, 8, '删除', 4, '', NULL, 'F', 0, 0, 'system:tenant:remove', '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0)
 ON DUPLICATE KEY UPDATE
     menu_name = VALUES(menu_name), order_num = VALUES(order_num), path = VALUES(path),
     component = VALUES(component), menu_type = VALUES(menu_type), visible = VALUES(visible),

@@ -38,6 +38,12 @@
             <groupId>com.cherry</groupId>
             <artifactId>cherry-framework-security</artifactId>
         </dependency>
+        <!-- §4.1 业务缓存自贡献：dict/config 贡献 CacheSpec bean（framework-cache 收集按名注册 Caffeine/Redis）。
+             system -> cache 单向（cache 仅依赖 common，无环），§3.1 DAG。 -->
+        <dependency>
+            <groupId>com.cherry</groupId>
+            <artifactId>cherry-framework-cache</artifactId>
+        </dependency>
 
         <!-- @Valid 校验（Boot 3+ starter-web 不传递 validation，§1） -->
         <dependency>
