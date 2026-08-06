@@ -63,17 +63,17 @@ class CherrySessionFlowTest {
         assertThat(refreshCookie).as("refresh cookie 下发").isNotBlank();
 
         // (2) 受保护接口 200（Bearer 命中 auth:token 缓存 -> SecurityContext 建立）
-        ResponseEntity<Map> me = get("/system/me", accessToken, null);
+        ResponseEntity<Map> me = get("/auth/userInfo", accessToken, null);
         assertThat(me.getStatusCode()).isEqualTo(HttpStatus.OK);
         long adminId = ((Number) me.getBody().get("userId")).longValue();
         assertThat(adminId).isEqualTo(2L);
         assertThat(me.getBody().get("username")).isEqualTo("admin");
 
         // (3) 无 token -> 401（内网链 authenticated 缺认证 -> entry point）
-        assertThat(get("/system/me", null, null).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(get("/auth/userInfo", null, null).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
 
         // (4) 无效 token -> 401（validateToken -> DB 未找到 -> Invalid(NOT_FOUND) -> 不建 SecurityContext）
-        assertThat(get("/system/me", "garbage-token", null).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(get("/auth/userInfo", "garbage-token", null).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
 
         // (5) 刷新：refresh cookie -> 新 access 对；旧 access 撤销 + 旧 refresh CAS 置 used=1
         ResponseEntity<Map> refresh = postNoBody("/auth/refresh", null, refreshCookie);
@@ -83,27 +83,27 @@ class CherrySessionFlowTest {
         assertThat(extractRefreshCookie(refresh)).as("刷新滚动新 refresh cookie").isNotEqualTo(refreshCookie);
 
         // (6) 旧 access 已撤销 -> 401（refresh 撤销 old token + 驱逐缓存 -> miss -> DB revoked=1）
-        assertThat(get("/system/me", accessToken, null).getStatusCode())
+        assertThat(get("/auth/userInfo", accessToken, null).getStatusCode())
                 .as("旧 access 刷新后即失效（§4.2 仅本设备）").isEqualTo(HttpStatus.UNAUTHORIZED);
 
         // (7) 新 access 200
-        assertThat(get("/system/me", newAccessToken, null).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(get("/auth/userInfo", newAccessToken, null).getStatusCode()).isEqualTo(HttpStatus.OK);
 
         // (8) 登出
         assertThat(postNoBody("/auth/logout", newAccessToken, null).getStatusCode()).isEqualTo(HttpStatus.OK);
 
         // (9) 登出后 -> 401（logout 撤销 token + 驱逐缓存 -> miss -> DB revoked=1）
-        assertThat(get("/system/me", newAccessToken, null).getStatusCode())
+        assertThat(get("/auth/userInfo", newAccessToken, null).getStatusCode())
                 .as("登出后 token 即失效").isEqualTo(HttpStatus.UNAUTHORIZED);
 
         // (10) 踢人即失效：重新登录 -> 自踢 -> token 立即 401（DB revoke all + 驱逐枚举）
         ResponseEntity<Map> login2 = postBody("/auth/login",
                 new AuthController.LoginRequest(null, "admin", "admin123", null, null), null, null);
         String kickedToken = (String) login2.getBody().get("accessToken");
-        assertThat(get("/system/me", kickedToken, null).getStatusCode())
+        assertThat(get("/auth/userInfo", kickedToken, null).getStatusCode())
                 .as("踢前 token 有效").isEqualTo(HttpStatus.OK);
         userSessionPort.kickUser(adminId);   // 全设备踢（§4.2 唯一 kick 入口；P3a 不经 HTTP /auth/kick）
-        assertThat(get("/system/me", kickedToken, null).getStatusCode())
+        assertThat(get("/auth/userInfo", kickedToken, null).getStatusCode())
                 .as("踢人后 token 即失效（§4.2 全踢）").isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 

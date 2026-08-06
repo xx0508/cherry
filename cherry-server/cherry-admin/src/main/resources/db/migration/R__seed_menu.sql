@@ -18,7 +18,33 @@ VALUES
     (100, 0,   '系统监控', 2, '/monitor', NULL,                 'M', 0, 0, '',                  'monitor', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
     (101, 100, '在线用户', 1, 'online',   'monitor/online/index','C', 0, 0, 'monitor:online:list','online', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
     (102, 100, '操作日志', 2, 'operlog',  'monitor/operlog/index','C',0, 0, 'monitor:operlog:list','form',   0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
-    (103, 100, '登录日志', 3, 'logininfor','monitor/logininfor/index','C',0,0,'monitor:logininfor:list','logininfor',0,1,1,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6),0,0)
+    (103, 100, '登录日志', 3, 'logininfor','monitor/logininfor/index','C',0,0,'monitor:logininfor:list','logininfor',0,1,1,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6),0,0),
+    -- F 按钮（P3a-3，§8 功能权限码；perms 供非超管角色按需授权。超管 @pms 短路、不依赖 perms 授权，§6.2；
+    --   treeselect 复用 :query、不单列按钮，§8）。F 按钮 component=NULL/path=''/menu_type='F'。
+    --   用户(user,2)
+    (1001, 2, '查询',     1, '', NULL, 'F', 0, 0, 'system:user:query',        '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1002, 2, '新增',     2, '', NULL, 'F', 0, 0, 'system:user:add',         '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1003, 2, '修改',     3, '', NULL, 'F', 0, 0, 'system:user:edit',        '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1004, 2, '删除',     4, '', NULL, 'F', 0, 0, 'system:user:remove',      '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1005, 2, '重置密码', 5, '', NULL, 'F', 0, 0, 'system:user:resetPwd',    '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1006, 2, '修改状态', 6, '', NULL, 'F', 0, 0, 'system:user:changeStatus','#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    -- 角色(role,3)
+    (1011, 3, '查询',     1, '', NULL, 'F', 0, 0, 'system:role:query',        '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1012, 3, '新增',     2, '', NULL, 'F', 0, 0, 'system:role:add',         '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1013, 3, '修改',     3, '', NULL, 'F', 0, 0, 'system:role:edit',        '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1014, 3, '删除',     4, '', NULL, 'F', 0, 0, 'system:role:remove',      '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1015, 3, '修改状态', 5, '', NULL, 'F', 0, 0, 'system:role:changeStatus','#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1016, 3, '数据权限', 6, '', NULL, 'F', 0, 0, 'system:role:dataScope',   '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    -- 菜单(menu,4)
+    (1021, 4, '查询', 1, '', NULL, 'F', 0, 0, 'system:menu:query',   '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1022, 4, '新增', 2, '', NULL, 'F', 0, 0, 'system:menu:add',    '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1023, 4, '修改', 3, '', NULL, 'F', 0, 0, 'system:menu:edit',   '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1024, 4, '删除', 4, '', NULL, 'F', 0, 0, 'system:menu:remove', '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    -- 部门(dept,5)
+    (1031, 5, '查询', 1, '', NULL, 'F', 0, 0, 'system:dept:query',   '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1032, 5, '新增', 2, '', NULL, 'F', 0, 0, 'system:dept:add',    '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1033, 5, '修改', 3, '', NULL, 'F', 0, 0, 'system:dept:edit',   '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1034, 5, '删除', 4, '', NULL, 'F', 0, 0, 'system:dept:remove', '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0)
 ON DUPLICATE KEY UPDATE
     menu_name = VALUES(menu_name), order_num = VALUES(order_num), path = VALUES(path),
     component = VALUES(component), menu_type = VALUES(menu_type), visible = VALUES(visible),

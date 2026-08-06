@@ -99,8 +99,8 @@ class CherryRedisSessionFlowTest {
         assertThat(redis.opsForSet().isMember(REVERSE_INDEX_KEY, tokenId))
                 .as("反向索引 SET 含 tokenId（cherry:auth:user_tokens:）").isTrue();
 
-        // validateToken 经 L2 反序列化回 LoginUser -> /system/me 返完整字段（序列化 round-trip）
-        ResponseEntity<Map> me = get("/system/me", tokenId, null);
+        // validateToken 经 L2 反序列化回 LoginUser -> /auth/userInfo 返完整字段（序列化 round-trip）
+        ResponseEntity<Map> me = get("/auth/userInfo", tokenId, null);
         assertThat(me.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(((Number) me.getBody().get("userId")).longValue())
                 .as("LoginUser.userId 经 redis 序列化 round-trip 保留").isEqualTo(ADMIN_ID);
@@ -115,7 +115,7 @@ class CherryRedisSessionFlowTest {
         String tokenId = (String) login.getBody().get("accessToken");
         assertThat(redis.opsForSet().isMember(REVERSE_INDEX_KEY, tokenId))
                 .as("踢前反向索引含 tokenId").isTrue();
-        assertThat(get("/system/me", tokenId, null).getStatusCode())
+        assertThat(get("/auth/userInfo", tokenId, null).getStatusCode())
                 .as("踢前 token 有效").isEqualTo(HttpStatus.OK);
 
         // 踢人
@@ -124,7 +124,7 @@ class CherryRedisSessionFlowTest {
         // 反向索引移除 tokenId + token 即失效（枚举 revoke + L2 unlink -> miss -> DB revoked=1 -> Invalid）
         assertThat(redis.opsForSet().isMember(REVERSE_INDEX_KEY, tokenId))
                 .as("踢后反向索引移除 tokenId").isFalse();
-        assertThat(get("/system/me", tokenId, null).getStatusCode())
+        assertThat(get("/auth/userInfo", tokenId, null).getStatusCode())
                 .as("踢后 token 即失效 401").isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 

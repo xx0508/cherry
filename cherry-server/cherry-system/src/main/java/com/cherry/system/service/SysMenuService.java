@@ -1,10 +1,12 @@
 package com.cherry.system.service;
 
+import com.cherry.common.exception.BusinessException;
 import com.cherry.system.domain.SysMenu;
 import com.cherry.system.domain.SysRoleMenu;
 import com.cherry.system.domain.SysUserRole;
 import com.cherry.system.domain.vo.MetaVo;
 import com.cherry.system.domain.vo.RouterVo;
+import com.cherry.system.domain.vo.TreeSelectVo;
 import com.cherry.system.mapper.SysMenuMapper;
 import com.cherry.system.mapper.SysRoleMenuMapper;
 import com.cherry.system.mapper.SysUserRoleMapper;
@@ -27,9 +29,16 @@ import static com.cherry.system.domain.table.SysUserRoleTableDef.SYS_USER_ROLE;
  *
  * <p>权限码取 {@code sys_menu.perms}，经 {@code sys_user_role -> sys_role_menu -> sys_menu} union（§6.2）。
  * 超管见全量菜单（新增菜单不影响超管路由放行，§6.2）；非超管仅见已授权菜单。
+ *
+ * <p>P3「查后改」（§13 P3/P4 序列澄清）：sys_menu 全局表、无 tenant 过滤、亦无 dept 数据范围（sys_menu 在
+ * {@code DataScopeTables.EXCLUDED}，§5.4），故 menu CRUD 不涉越权->404；点操作 update/delete 仅按 id 载入。
  */
 @Service
 public class SysMenuService {
+
+    /** sys_menu 可排序字段白名单（§8） */
+    public static final java.util.Set<String> SORTABLE_COLUMNS =
+            java.util.Set.of("order_num", "create_time");
 
     private final SysMenuMapper menuMapper;
     private final SysUserRoleMapper userRoleMapper;
@@ -41,6 +50,8 @@ public class SysMenuService {
         this.userRoleMapper = userRoleMapper;
         this.roleMenuMapper = roleMenuMapper;
     }
+
+    // ---------------- 权限/路由（登录载入，§6.2/§6.3） ----------------
 
     /**
      * 用户权限码集（经 user_role -> role_menu -> menu union，§6.2）。
@@ -75,6 +86,86 @@ public class SysMenuService {
                 .sorted(Comparator.comparing(m -> m.getOrderNum() == null ? 0 : m.getOrderNum()))
                 .toList();
         return buildRouters(routerMenus, 0L);
+    }
+
+    // ---------------- CRUD（§8 system:menu:*） ----------------
+
+    /** 列表（按 order_num；树形由前端构建） */
+    public List<SysMenu> selectList(String menuName, Integer status) {
+        QueryWrapper qw = QueryWrapper.create();
+        if (menuName != null && !menuName.isBlank()) {
+            qw.and(SYS_MENU.MENU_NAME.like(menuName));
+        }
+        if (status != null) {
+            qw.and(SYS_MENU.STATUS.eq(status));
+        }
+        qw.orderBy(SYS_MENU.ORDER_NUM.asc());
+        return menuMapper.selectListByQuery(qw);
+    }
+
+    /** 查后改载入（§5.4：selectOneByQuery WHERE id；不存在->null->404） */
+    public SysMenu loadById(Long menuId) {
+        if (menuId == null) {
+            return null;
+        }
+        return menuMapper.selectOneByQuery(QueryWrapper.create().where(SYS_MENU.ID.eq(menuId)));
+    }
+
+    /** 新增（sys_menu 全局表；create_by 由 AuditListener 填，§5.1） */
+    public Long insert(SysMenu menu) {
+        menuMapper.insert(menu);
+        return menu.getId();
+    }
+
+    /**
+     * 更新（查后改，§5.4）：载入（404 if null）-> 应用可变字段 -> {@code update WHERE id + version}（affected=0 -> 409）。
+     *
+     * <p>**{@code perms} 只增不重命名**（§5.4 Inv11）：此处允许编辑 perms 值，但重命名旧 perm 会使旧会话对新
+     * {@code @PreAuthorize} 403（须 logout+login 非 refresh 恢复，§6.3）--运维须按「新增+废弃旧+同步部署+kick」处理。
+     */
+    public void update(Long id, Long parentId, String menuName, Integer orderNum, String path, String component,
+                       String menuType, Integer visible, Integer status, String perms, String icon, Integer isCache) {
+        SysMenu menu = loadById(id);
+        if (menu == null) {
+            throw new BusinessException(404, "菜单不存在");
+        }
+        if (parentId != null) {
+            if (parentId.equals(id)) {
+                throw new BusinessException(422, "上级菜单不能为自身");
+            }
+            menu.setParentId(parentId);
+        }
+        if (menuName != null) menu.setMenuName(menuName);
+        if (orderNum != null) menu.setOrderNum(orderNum);
+        if (path != null) menu.setPath(path);
+        if (component != null) menu.setComponent(component);
+        if (menuType != null) menu.setMenuType(menuType);
+        if (visible != null) menu.setVisible(visible);
+        if (status != null) menu.setStatus(status);
+        if (perms != null) menu.setPerms(perms);
+        if (icon != null) menu.setIcon(icon);
+        if (isCache != null) menu.setIsCache(isCache);
+        if (menuMapper.update(menu) == 0) {
+            throw new BusinessException(409, "数据已变更，请刷新后重试");
+        }
+    }
+
+    /** 删除（查后改，§5.4）：载入（404 if null）-> 校验无子菜单 -> {@code deleteById}（软删）。 */
+    public void delete(Long menuId) {
+        SysMenu menu = loadById(menuId);
+        if (menu == null) {
+            throw new BusinessException(404, "菜单不存在");
+        }
+        if (menuMapper.selectCountByQuery(QueryWrapper.create().where(SYS_MENU.PARENT_ID.eq(menuId))) > 0) {
+            throw new BusinessException(422, "存在子菜单，不允许删除");
+        }
+        // sys_role_menu 引用残留无害（menu 软删后 selectListByIds 不返、perm 自然失效，§5.4）
+        menuMapper.deleteById(menuId);
+    }
+
+    /** treeselect：菜单树（§8，供角色表单菜单授权） */
+    public List<TreeSelectVo> treeselect() {
+        return buildSelectTree(selectAllMenus(), 0L);
     }
 
     // ---------------- internals ----------------
@@ -120,6 +211,14 @@ public class SysMenuService {
                     MetaVo meta = new MetaVo(m.getMenuName(), m.getIcon(), noCache);
                     return new RouterVo(m.getMenuName(), m.getPath(), m.getComponent(), children, meta);
                 })
+                .toList();
+    }
+
+    /** 递归构造 treeselect 树 */
+    private List<TreeSelectVo> buildSelectTree(List<SysMenu> menus, Long parentId) {
+        return menus.stream()
+                .filter(m -> Objects.equals(m.getParentId(), parentId))
+                .map(m -> new TreeSelectVo(m.getId(), m.getMenuName(), buildSelectTree(menus, m.getId())))
                 .toList();
     }
 }

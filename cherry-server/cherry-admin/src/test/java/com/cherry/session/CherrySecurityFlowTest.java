@@ -30,9 +30,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>断言：
  * <ul>
  *   <li>captcha：GET /auth/captcha -> 200（captchaId + image）。</li>
- *   <li>@pms 放行：user(perms={test:perm}) -> /system/perm-test 200。</li>
- *   <li>@pms 拒绝：user -> /system/forbidden 403。</li>
- *   <li>超管短路：admin -> /system/forbidden 200（超管不读 perms 直接放行，§6.2）。</li>
+ *   <li>@pms 放行：user(perms={system:user:query}) -> GET /system/user/3 200。</li>
+ *   <li>@pms 拒绝：user(缺 system:role:list) -> GET /system/role/list 403。</li>
+ *   <li>超管短路：admin(缺 system:user:query) -> GET /system/user/3 200（@pms 不读 perms 直接放行，§6.2）。</li>
  *   <li>失败升级：密码错 N 次（loginFailThreshold=3）后强制 captcha（X-Captcha-Required）。</li>
  *   <li>会话上限：concurrentSessionLimit=2、KICK_OLDEST，登录 3 次 -> 第 1 个 token 即失效 401。</li>
  * </ul>
@@ -53,7 +53,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @EnabledIfSystemProperty(named = "cherry.test.realmysql", matches = "true")
 class CherrySecurityFlowTest {
 
-    /** 测试账号：admin=种子超管(id=2)、user=@BeforeEach 种真实账号(id=3,tenant=1,role_key='user' 非超管,perms='test:perm') */
+    /** 测试账号：admin=种子超管(id=2)、user=@BeforeEach 种真实账号(id=3,tenant=1,role_key='user' 非超管,perms='system:user:query') */
     private static final long ADMIN_ID = 2L;
     private static final long USER_ID = 3L;
     private static final Long PLATFORM_TENANT_ID = 1L;
@@ -95,16 +95,16 @@ class CherrySecurityFlowTest {
     }
 
     /**
-     * 种真实 'user/user123' 账号（tenant_id=1，role_key='user' 非超管键 + perms='test:perm'，§6.2 验 @pms 放行/拒绝）。
+     * 种真实 'user/user123' 账号（tenant_id=1，role_key='user' 非超管键 + perms='system:user:query'，§6.2 验 @pms 放行/拒绝）。
      * 替代 P2b stub 固定 UserContext：密码经应用 {@link PasswordEncoder} 编码（不硬编码哈希）。
      */
     private void seedTestUser() {
         String hash = passwordEncoder.encode("user123");
-        // sys_menu（全局，无 tenant_id）：F 按钮 perms='test:perm'
+        // sys_menu（全局，无 tenant_id）：F 按钮 perms='system:user:query'
         jdbc.update("""
                 INSERT INTO sys_menu (id, parent_id, menu_name, order_num, path, component, menu_type, visible, status, perms, icon, is_cache,
                                       create_by, update_by, create_time, update_time, deleted, version)
-                VALUES (2000, 0, '测试权限', 0, NULL, NULL, 'F', 0, 0, 'test:perm', NULL, 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0)
+                VALUES (2000, 0, '测试权限', 0, NULL, NULL, 'F', 0, 0, 'system:user:query', NULL, 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0)
                 ON DUPLICATE KEY UPDATE perms = VALUES(perms), menu_type = VALUES(menu_type), status = VALUES(status), deleted = 0
                 """);
         // sys_role（tenant_id=1，role_key='user' 非超管键、data_scope=1）
@@ -127,7 +127,7 @@ class CherrySecurityFlowTest {
                 VALUES (3001, 1, 3, 3000, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0)
                 ON DUPLICATE KEY UPDATE role_id = VALUES(role_id), deleted = 0
                 """);
-        // sys_role_menu（role=3000 <-> menu=2000 perms='test:perm'）
+        // sys_role_menu（role=3000 <-> menu=2000 perms='system:user:query'）
         jdbc.update("""
                 INSERT INTO sys_role_menu (id, tenant_id, role_id, menu_id, create_by, update_by, create_time, update_time, deleted, version)
                 VALUES (3002, 1, 3000, 2000, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0)
@@ -158,22 +158,23 @@ class CherrySecurityFlowTest {
     void pms_allow_for_user_with_perm() {
         String token = login("user", "user123", null, null);
         assertThat(token).as("user 登录签发").isNotBlank();
-        assertThat(get("/system/perm-test", token, null).getStatusCode())
-                .as("user 含 test:perm -> @pms 放行 200").isEqualTo(HttpStatus.OK);
+        assertThat(get("/system/user/3", token, null).getStatusCode())
+                .as("user 含 system:user:query -> @pms 放行 200").isEqualTo(HttpStatus.OK);
     }
 
     @Test
     void pms_deny_for_user_without_perm() {
         String token = login("user", "user123", null, null);
-        assertThat(get("/system/forbidden", token, null).getStatusCode())
-                .as("user 缺 system:forbidden -> @pms 拒绝 403").isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(get("/system/role/list", token, null).getStatusCode())
+                .as("user 缺 system:role:list -> @pms 拒绝 403").isEqualTo(HttpStatus.FORBIDDEN);
     }
 
     @Test
     void pms_super_admin_bypass() {
         String token = login("admin", "admin123", null, null);
-        assertThat(get("/system/forbidden", token, null).getStatusCode())
-                .as("超管短路 -> /system/forbidden 200（不读 perms，§6.2）").isEqualTo(HttpStatus.OK);
+        assertThat(get("/system/user/3", token, null).getStatusCode())
+                .as("超管短路 -> /system/user/3 200（admin 缺 system:user:query 但 @pms 不读 perms，§6.2）")
+                .isEqualTo(HttpStatus.OK);
     }
 
     @Test
@@ -203,11 +204,11 @@ class CherrySecurityFlowTest {
     void concurrent_session_limit_kicks_oldest() {
         // limit=2、KICK_OLDEST：连续登录 3 次 -> 第 1 个 token 被踢 -> 401
         String token1 = login("user", "user123", null, null);
-        assertThat(get("/system/me", token1, null).getStatusCode())
+        assertThat(get("/auth/userInfo", token1, null).getStatusCode())
                 .as("第 1 个 token 有效").isEqualTo(HttpStatus.OK);
         login("user", "user123", null, null);   // token2（未超限）
         login("user", "user123", null, null);   // token3（超限 -> 踢 token1）
-        assertThat(get("/system/me", token1, null).getStatusCode())
+        assertThat(get("/auth/userInfo", token1, null).getStatusCode())
                 .as("第 3 次登录踢最旧 -> token1 即失效 401（§6.2 KICK_OLDEST）")
                 .isEqualTo(HttpStatus.UNAUTHORIZED);
     }

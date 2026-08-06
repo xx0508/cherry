@@ -1,15 +1,26 @@
 package com.cherry.system.service;
 
+import com.cherry.common.constant.SecurityConstants;
+import com.cherry.common.core.PageQuery;
+import com.cherry.common.exception.BusinessException;
+import com.cherry.framework.api.CurrentUserProvider;
 import com.cherry.framework.api.LoginUserLoadPort;
 import com.cherry.framework.api.TenantContextHolder;
 import com.cherry.framework.api.UserContext;
+import com.cherry.framework.api.UserSessionPort;
 import com.cherry.framework.security.CherrySecurityProperties;
 import com.cherry.system.domain.SysRole;
 import com.cherry.system.domain.SysRoleDept;
 import com.cherry.system.domain.SysUser;
+import com.cherry.system.domain.SysUserRole;
 import com.cherry.system.mapper.SysRoleDeptMapper;
 import com.cherry.system.mapper.SysUserMapper;
+import com.cherry.system.mapper.SysUserRoleMapper;
+import com.mybatisflex.core.paginate.Page;
+import com.mybatisflex.core.query.QueryColumn;
 import com.mybatisflex.core.query.QueryWrapper;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -19,10 +30,11 @@ import java.util.stream.Collectors;
 
 import static com.cherry.system.domain.table.SysRoleDeptTableDef.SYS_ROLE_DEPT;
 import static com.cherry.system.domain.table.SysUserTableDef.SYS_USER;
+import static com.cherry.system.domain.table.SysUserRoleTableDef.SYS_USER_ROLE;
 
 /**
  * 用户服务（§5.2/§6.3）。实现 {@link LoginUserLoadPort}（TokenService miss 重建/refresh 降级回桥）+
- * 登录候选加载 {@link #loadForLogin} + {@link #buildUserContext}。
+ * 登录候选加载 {@link #loadForLogin} + {@link #buildUserContext} + CRUD（§8 system:user:*）。
  *
  * <p>tenant 上下文（§3.3）：
  * <ul>
@@ -34,23 +46,42 @@ import static com.cherry.system.domain.table.SysUserTableDef.SYS_USER;
  * </ul>
  * 停用（status=1）/软删（Flex isLogicDelete 自动过滤 deleted=0）-> {@code loadByUserId} 返 null
  * -> validateToken 映射 {@code Invalid(USER_DISABLED)}（§3.3）。
+ *
+ * <p>P3「查后改」（§13 P3/P4 序列澄清）：点操作 update/delete/resetPwd/changeStatus 经 {@link #loadById}
+ * 前置载入（{@code selectOneByQuery(WHERE id)}，越权/不存在->null->404）再 {@code update/delete WHERE id}。
+ * P3 未注册 DataScopeDialect、跨 dept 越权返实体（非 404）；P4 注册后同代码透明接管（§5.4）。
+ *
+ * <p>{@code UserSessionPort} 经 {@code @Lazy} 注入：破 TokenService(constructor -> LoginUserLoadPort) ↔
+ * SysUserService(implements LoginUserLoadPort -> UserSessionPort) 构造期循环依赖（§3.3 回桥）。
  */
 @Service
 public class SysUserService implements LoginUserLoadPort {
+
+    /** sys_user 可排序字段白名单（§8） */
+    public static final java.util.Set<String> SORTABLE_COLUMNS =
+            java.util.Set.of("user_name", "create_time");
 
     private final SysUserMapper userMapper;
     private final SysRoleService roleService;
     private final SysMenuService menuService;
     private final SysRoleDeptMapper roleDeptMapper;
+    private final SysUserRoleMapper userRoleMapper;
     private final CherrySecurityProperties properties;
+    private final PasswordEncoder passwordEncoder;
+    private final UserSessionPort userSessionPort;
 
     public SysUserService(SysUserMapper userMapper, SysRoleService roleService, SysMenuService menuService,
-                          SysRoleDeptMapper roleDeptMapper, CherrySecurityProperties properties) {
+                          SysRoleDeptMapper roleDeptMapper, SysUserRoleMapper userRoleMapper,
+                          CherrySecurityProperties properties, PasswordEncoder passwordEncoder,
+                          @Lazy UserSessionPort userSessionPort) {
         this.userMapper = userMapper;
         this.roleService = roleService;
         this.menuService = menuService;
         this.roleDeptMapper = roleDeptMapper;
+        this.userRoleMapper = userRoleMapper;
         this.properties = properties;
+        this.passwordEncoder = passwordEncoder;
+        this.userSessionPort = userSessionPort;
     }
 
     // ---------------- LoginUserLoadPort ----------------
@@ -134,7 +165,171 @@ public class SysUserService implements LoginUserLoadPort {
                 deptIdSet, dataScope, roleKeys, perms, false);
     }
 
+    // ---------------- CRUD（§8 system:user:*） ----------------
+
+    /** 分页列表（§8；排序白名单、非法抛 400 不降级） */
+    public Page<SysUser> selectPage(PageQuery pq, String userName, String phone, Integer status) {
+        QueryWrapper qw = QueryWrapper.create();
+        if (userName != null && !userName.isBlank()) {
+            qw.and(SYS_USER.USER_NAME.like(userName));
+        }
+        if (phone != null && !phone.isBlank()) {
+            qw.and(SYS_USER.PHONE.like(phone));
+        }
+        if (status != null) {
+            qw.and(SYS_USER.STATUS.eq(status));
+        }
+        QueryColumn sortCol = resolveSortColumn(pq);
+        if (sortCol != null) {
+            qw.orderBy(pq.isDesc() ? sortCol.desc() : sortCol.asc());
+        } else if (pq.hasOrderBy()) {
+            throw new BusinessException(400, "非法排序字段: " + pq.getOrderByColumn());
+        } else {
+            qw.orderBy(SYS_USER.CREATE_TIME.desc());
+        }
+        return userMapper.paginate(new Page<>(pq.pageNum(), pq.pageSize()), qw);
+    }
+
+    /** 查后改载入（§5.4：selectOneByQuery WHERE id；越权/不存在->null） */
+    public SysUser loadById(Long userId) {
+        if (userId == null) {
+            return null;
+        }
+        return userMapper.selectOneByQuery(QueryWrapper.create().where(SYS_USER.ID.eq(userId)));
+    }
+
+    /**
+     * 新增（tenant_id 由 Flex TenantFactory 自动填[正常 admin]/超管显式置；password BCrypt 编码；
+     * 可选分配角色，§8）。审计 create_by 由 AuditListener 填（§5.1）。
+     */
+    public Long insert(SysUser user, String rawPassword, List<Long> roleIds) {
+        if (rawPassword == null || rawPassword.isBlank()) {
+            throw new BusinessException(400, "密码不能为空");
+        }
+        user.setPassword(passwordEncoder.encode(rawPassword));
+        if (user.getStatus() == null) user.setStatus(0);
+        userMapper.insert(user);
+        if (roleIds != null && !roleIds.isEmpty()) {
+            assignRoles(user.getId(), user.getTenantId(), roleIds);
+        }
+        return user.getId();
+    }
+
+    /**
+     * 更新（查后改，§5.4）：载入（404 if null）-> 应用可变字段（不含 password/status，各走子操作）->
+     * {@code update WHERE id + version}（409 if 0）。不踢人（profile 变更非 §6.3 kick 触发项）。
+     */
+    public void update(Long id, Long deptId, String userName, String nickName, String email,
+                       String phone, Integer sex, String remark) {
+        SysUser user = loadById(id);
+        if (user == null) {
+            throw new BusinessException(404, "用户不存在");
+        }
+        if (deptId != null) user.setDeptId(deptId);
+        if (userName != null) user.setUserName(userName);
+        if (nickName != null) user.setNickName(nickName);
+        if (email != null) user.setEmail(email);
+        if (phone != null) user.setPhone(phone);
+        if (sex != null) user.setSex(sex);
+        if (remark != null) user.setRemark(remark);
+        if (userMapper.update(user) == 0) {
+            throw new BusinessException(409, "数据已变更，请刷新后重试");
+        }
+    }
+
+    /**
+     * 删除（查后改，§5.4）：逐个载入（404 if null）-> 禁删系统账号（§5.3）-> 踢人（软删即踢，§4.2）
+     * -> 清 sys_user_role 关联 -> {@code deleteById}（软删）。
+     */
+    public void delete(List<Long> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return;
+        }
+        for (Long userId : userIds) {
+            guardNotSystemUser(userId);
+            SysUser user = loadById(userId);
+            if (user == null) {
+                throw new BusinessException(404, "用户不存在: " + userId);
+            }
+            userSessionPort.kickUser(userId);   // 软删即踢（§4.2）
+            userRoleMapper.deleteByQuery(QueryWrapper.create().where(SYS_USER_ROLE.USER_ID.eq(userId)));
+            userMapper.deleteById(userId);
+        }
+    }
+
+    /** 重置密码（查后改 + 改密强制重登 kick，§6.3）。禁改系统账号。 */
+    public void resetPwd(Long userId, String rawPassword) {
+        if (rawPassword == null || rawPassword.isBlank()) {
+            throw new BusinessException(400, "密码不能为空");
+        }
+        guardNotSystemUser(userId);
+        SysUser user = loadById(userId);
+        if (user == null) {
+            throw new BusinessException(404, "用户不存在");
+        }
+        user.setPassword(passwordEncoder.encode(rawPassword));
+        if (userMapper.update(user) == 0) {
+            throw new BusinessException(409, "数据已变更，请刷新后重试");
+        }
+        userSessionPort.kickUser(userId);   // 改密强制重登（§6.3）
+    }
+
+    /** 改状态（查后改；停用即踢 §4.2、启用不踢） */
+    public void changeStatus(Long userId, Integer status) {
+        guardNotSystemUser(userId);
+        SysUser user = loadById(userId);
+        if (user == null) {
+            throw new BusinessException(404, "用户不存在");
+        }
+        user.setStatus(status);
+        if (userMapper.update(user) == 0) {
+            throw new BusinessException(409, "数据已变更，请刷新后重试");
+        }
+        if (status != null && status == 1) {
+            userSessionPort.kickUser(userId);   // 停用即踢（§4.2）
+        }
+    }
+
+    /** 用户-角色分配（替换 sys_user_role + 踢该用户重登生效，§5.4/§6.3） */
+    public void authRole(Long userId, List<Long> roleIds) {
+        guardNotSystemUser(userId);
+        SysUser user = loadById(userId);
+        if (user == null) {
+            throw new BusinessException(404, "用户不存在");
+        }
+        assignRoles(userId, user.getTenantId(), roleIds);
+        userSessionPort.kickUser(userId);
+    }
+
+    /** 刷新用户权限（admin 按钮：强制该用户全设备重登，§6.3/§4.2 唯一 kick 入口） */
+    public void refreshPerms(Long userId) {
+        guardNotSystemUser(userId);
+        userSessionPort.kickUser(userId);
+    }
+
     // ---------------- internals ----------------
+
+    /** 替换用户角色关联（tenant_id 显式置、超管跨租户编辑亦正确，§3.3） */
+    private void assignRoles(Long userId, Long tenantId, List<Long> roleIds) {
+        userRoleMapper.deleteByQuery(QueryWrapper.create().where(SYS_USER_ROLE.USER_ID.eq(userId)));
+        if (roleIds == null || roleIds.isEmpty()) {
+            return;
+        }
+        for (Long roleId : roleIds) {
+            SysUserRole ur = new SysUserRole();
+            ur.setUserId(userId);
+            ur.setRoleId(roleId);
+            ur.setTenantId(tenantId);
+            userRoleMapper.insert(ur);
+        }
+    }
+
+    /** 禁操作系统账号 {@code __system__}（id=1，§5.3） */
+    private void guardNotSystemUser(Long userId) {
+        if (userId != null && userId == SecurityConstants.SYSTEM_USER_ID) {
+            throw new BusinessException(422, "不允许操作系统账号");
+        }
+    }
 
     /** 超管双门槛判定（§6.2）：平台租户 + 超管键同时命中。 */
     private boolean isSuperAdmin(Long tenantId, Set<String> roleKeys) {
@@ -158,5 +353,17 @@ public class SysUserService implements LoginUserLoadPort {
                 .stream()
                 .map(SysRoleDept::getDeptId)
                 .collect(Collectors.toSet());
+    }
+
+    /** 排序字段白名单 -> QueryColumn（§8） */
+    private QueryColumn resolveSortColumn(PageQuery pq) {
+        if (!pq.hasOrderBy()) {
+            return null;
+        }
+        return switch (pq.getOrderByColumn().trim().toLowerCase()) {
+            case "user_name" -> SYS_USER.USER_NAME;
+            case "create_time" -> SYS_USER.CREATE_TIME;
+            default -> null;
+        };
     }
 }
