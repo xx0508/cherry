@@ -1,5 +1,6 @@
 import axios, { type AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios'
 import { getToken, setToken, removeToken } from '@/utils/auth'
+import { isCryptoPath, prepareCryptoRequest, decryptResponseBody } from '@/utils/crypto'
 import type { LoginResponse, ProblemDetail } from './types'
 
 /**
@@ -46,11 +47,31 @@ const service: AxiosInstance = axios.create({
   withCredentials: true // 带 refresh httpOnly cookie（同源/同站，§9）
 })
 
-// 请求拦截：附 access token（refresh 走 cookie 自动携带，§9）
-service.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+// 请求拦截：附 access token（refresh 走 cookie 自动携带，§9）；§7 命中加密路径 -> AES-GCM 加密 body + RSA 包裹 AES 密钥
+service.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
   const token = getToken()
   if (token) {
     config.headers.set('Authorization', `Bearer ${token}`)
+  }
+  // §7 业务报文加密（VITE_CRYPTO_ENABLED=true 启用）：命中路径随机 AES 密钥 -> RSA 公钥包裹置 X-Crypto-Key、
+  // body AES-GCM 加密、iv 置 X-Crypto-Iv；GET 无 body 仅置 X-Crypto-Key 供响应加密。responseType=arraybuffer 以取原始密文。
+  // retry（401 refresh 后）复用已加密体（_cryptoEncrypted 标记避对 ciphertext 二次加密，§9）。
+  if (isCryptoPath(config.url)) {
+    const cryptoConfig = config as InternalAxiosRequestConfig & { _cryptoKey?: CryptoKey; _cryptoEncrypted?: boolean }
+    if (!cryptoConfig._cryptoEncrypted) {
+      const ctx = await prepareCryptoRequest(config, config.data)
+      config.headers.set('X-Crypto-Key', ctx.xCryptoKey)
+      if (ctx.xCryptoIv) {
+        config.headers.set('X-Crypto-Iv', ctx.xCryptoIv)
+      }
+      if (ctx.body) {
+        config.data = ctx.body
+        config.headers.set('Content-Type', 'application/json')
+      }
+      config.responseType = 'arraybuffer'
+      cryptoConfig._cryptoKey = ctx.aesKey
+      cryptoConfig._cryptoEncrypted = true
+    }
   }
   return config
 })
@@ -85,7 +106,13 @@ function toApiError(error: AxiosError<ProblemDetail>): ApiError {
 
 // 响应拦截：成功解包 response.data；错误归一化 + 401 refresh 重试
 service.interceptors.response.use(
-  (response) => {
+  async (response) => {
+    // §7 加密路径：先按 X-Crypto-Iv 头解密（缺则明文 security 旁路），再按 Result<T>/ProblemDetail 解析
+    const cryptoConfig = response.config as InternalAxiosRequestConfig & { _cryptoKey?: CryptoKey }
+    if (cryptoConfig._cryptoKey) {
+      const text = await decryptResponseBody(response, cryptoConfig._cryptoKey)
+      response.data = JSON.parse(text)
+    }
     const body = response.data
     // Unwrap /system/* success wrappers (code always 200; errors -> ProblemDetail via HTTP status, §8).
     // Result<T>={code,msg,data} -> data; PageResult<T>={code,msg,rows,total} -> {rows,total}.
@@ -104,9 +131,15 @@ service.interceptors.response.use(
     return body
   },
   async (error: AxiosError<ProblemDetail>) => {
-    const original = error.config as InternalAxiosRequestConfig & { _retry?: boolean }
+    const original = error.config as InternalAxiosRequestConfig & { _retry?: boolean; _cryptoKey?: CryptoKey }
     const status = error.response?.status
     const url = original?.url ?? ''
+
+    // §7 加密路径错误体先解密（401/403 security 旁路无 X-Crypto-Iv -> 明文；业务 4xx/5xx 经加密 -> 密文）
+    if (original?._cryptoKey && error.response) {
+      const text = await decryptResponseBody(error.response, original._cryptoKey)
+      error.response.data = JSON.parse(text) as ProblemDetail
+    }
 
     if (status === 401) {
       // refresh 自身 401 -> CAS used=0 失配=被重放/被踢触发全踢（§6.3）

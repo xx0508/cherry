@@ -50,6 +50,18 @@ cherry:
     nonce-min-length: 8
     default-rate-qps: 10
     default-rate-day: 10000
+  # §7 业务报文加密（缺省关闭；启用需 RSA 密钥对，私钥走 env §10.2）。
+  # 启用方式：cherry.crypto.enabled=true + rsa-public-key/rsa-private-key（env 或 yml）。
+  # 测试经 @DynamicPropertySource 注入临时密钥对；手动启用 dev：export CHERRY_CRYPTO_RSA_PRIVATE_KEY=...
+  crypto:
+    enabled: false
+    paths:
+      - /auth/login
+      - /system/**
+    mode: rsa
+    # RSA 密钥缺省空（enabled=false 不装配、不需）；启用时经 env 注入（§10.2）
+    rsa-public-key: ${CHERRY_CRYPTO_RSA_PUBLIC_KEY:}
+    rsa-private-key: ${CHERRY_CRYPTO_RSA_PRIVATE_KEY:}
 
 logging:
   level:
