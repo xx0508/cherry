@@ -13,6 +13,7 @@
 | [0005](0005-l1-caffeine-l2-redis-cache.md) | L1 Caffeine + L2 Redis 复合缓存（spring.cache.type 单开关） | Accepted |
 | [0006](0006-message-encryption-deferred.md) | 业务报文加密延期至 P8 后（HTTPS 已覆盖传输加密） | Accepted |
 | [0007](0007-observability-seams.md) | 可观测性 seam（Prometheus 开箱 + OTel 地基/agent 接入 + ecs 结构化日志 + MDC userId） | Accepted |
+| [0008](0008-error-codes-and-i18n.md) | 全局错误码与 i18n（ResultCode + ProblemDetail + MessageSource 后端主导 + 前端兜底） | Accepted |
 
 ## 约定
 - 每条 ADR：**Context（背景/约束）-> Decision（决策）-> Consequences（后果/权衡）**。

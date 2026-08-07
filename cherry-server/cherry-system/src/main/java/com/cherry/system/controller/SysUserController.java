@@ -3,6 +3,7 @@ package com.cherry.system.controller;
 import com.cherry.common.core.PageQuery;
 import com.cherry.common.core.PageResult;
 import com.cherry.common.core.Result;
+import com.cherry.common.core.ResultCode;
 import com.cherry.common.exception.BusinessException;
 import com.cherry.framework.log.BusinessType;
 import com.cherry.framework.log.Log;
@@ -77,7 +78,7 @@ public class SysUserController {
     public Result<SysUserVo> getInfo(@PathVariable Long userId) {
         SysUser user = userService.loadById(userId);
         if (user == null) {
-            throw new BusinessException(404, "用户不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.user");
         }
         return Result.ok(SysUserVo.from(user));
     }
@@ -105,7 +106,7 @@ public class SysUserController {
     @PreAuthorize("@pms.hasPermission('system:user:edit')")
     public Result<Void> edit(@RequestBody UserBody body) {
         if (body.id() == null) {
-            throw new BusinessException(400, "用户 id 不能为空");
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.id-required", "entity.user");
         }
         userService.update(body.id(), body.deptId(), body.userName(), body.nickName(),
                 body.email(), body.phone(), body.sex(), body.remark());

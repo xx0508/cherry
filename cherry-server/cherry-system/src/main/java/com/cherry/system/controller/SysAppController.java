@@ -3,6 +3,7 @@ package com.cherry.system.controller;
 import com.cherry.common.core.PageQuery;
 import com.cherry.common.core.PageResult;
 import com.cherry.common.core.Result;
+import com.cherry.common.core.ResultCode;
 import com.cherry.common.exception.BusinessException;
 import com.cherry.framework.log.BusinessType;
 import com.cherry.framework.log.Log;
@@ -67,7 +68,7 @@ public class SysAppController {
     public Result<SysAppVo> getInfo(@PathVariable Long id) {
         SysApp app = appService.loadById(id);
         if (app == null) {
-            throw new BusinessException(404, "应用不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.app");
         }
         return Result.ok(SysAppVo.from(app));
     }
@@ -87,7 +88,7 @@ public class SysAppController {
     @PreAuthorize("@pms.hasPermission('system:app:edit')")
     public Result<Void> edit(@RequestBody AppBody body) {
         if (body.id() == null) {
-            throw new BusinessException(400, "应用 id 不能为空");
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.id-required", "entity.app");
         }
         appService.update(body.id(), body.appName(), body.status(), body.rateQps(), body.rateDay());
         return Result.ok();
@@ -132,7 +133,7 @@ public class SysAppController {
     @PreAuthorize("@pms.hasPermission('system:app:auth')")
     public Result<Void> assignAuth(@RequestBody AuthBody body) {
         if (body.appId() == null) {
-            throw new BusinessException(400, "应用 id 不能为空");
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.id-required", "entity.app");
         }
         appService.assignAuth(body.appId(), body.apiIds());
         return Result.ok();

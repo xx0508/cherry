@@ -67,7 +67,7 @@ async function handleLogin() {
       await fetchCaptcha()
       ElMessage.warning('请完成验证码后重试')
     } else {
-      ElMessage.error(err.detail || '登录失败')
+      ElMessage.error(err.detail || t('login.failed'))
     }
   } finally {
     loading.value = false

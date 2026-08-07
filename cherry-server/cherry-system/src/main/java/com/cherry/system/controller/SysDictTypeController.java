@@ -3,6 +3,7 @@ package com.cherry.system.controller;
 import com.cherry.common.core.PageQuery;
 import com.cherry.common.core.PageResult;
 import com.cherry.common.core.Result;
+import com.cherry.common.core.ResultCode;
 import com.cherry.common.exception.BusinessException;
 import com.cherry.framework.log.BusinessType;
 import com.cherry.framework.log.Log;
@@ -59,7 +60,7 @@ public class SysDictTypeController {
     public Result<SysDictTypeVo> getInfo(@PathVariable Long id) {
         SysDictType type = dictService.loadTypeById(id);
         if (type == null) {
-            throw new BusinessException(404, "字典类型不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.dict-type");
         }
         return Result.ok(SysDictTypeVo.from(type));
     }
@@ -80,7 +81,7 @@ public class SysDictTypeController {
     @PreAuthorize("@pms.hasPermission('system:dict:edit')")
     public Result<Void> edit(@RequestBody DictTypeBody body) {
         if (body.id() == null) {
-            throw new BusinessException(400, "字典类型 id 不能为空");
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.id-required", "entity.dict-type");
         }
         dictService.updateType(body.id(), body.dictName(), body.dictType(), body.status());
         return Result.ok();

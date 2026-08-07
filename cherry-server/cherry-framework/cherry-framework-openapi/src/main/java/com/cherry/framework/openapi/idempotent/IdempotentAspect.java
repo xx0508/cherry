@@ -2,6 +2,7 @@ package com.cherry.framework.openapi.idempotent;
 
 import com.cherry.common.constant.CacheConstants;
 import com.cherry.common.constant.OpenApiConstants;
+import com.cherry.common.core.ResultCode;
 import com.cherry.common.exception.BusinessException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.aspectj.lang.ProceedingJoinPoint;
@@ -57,7 +58,7 @@ public class IdempotentAspect {
         // 原子 check-and-set（§4.1/§10.3，非 check-then-set）
         Cache.ValueWrapper existing = cache.putIfAbsent(key, true);
         if (existing != null) {
-            throw new BusinessException(409, "重复提交，请勿重复请求");
+            throw new BusinessException(ResultCode.DUPLICATE_SUBMISSION, "error.duplicate-submission");
         }
         try {
             return pjp.proceed();

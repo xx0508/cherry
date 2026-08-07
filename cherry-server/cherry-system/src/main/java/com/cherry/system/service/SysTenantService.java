@@ -1,6 +1,7 @@
 package com.cherry.system.service;
 
 import com.cherry.common.core.PageQuery;
+import com.cherry.common.core.ResultCode;
 import com.cherry.common.exception.BusinessException;
 import com.cherry.framework.api.TenantContextHolder;
 import com.cherry.framework.security.CherrySecurityProperties;
@@ -104,7 +105,7 @@ public class SysTenantService {
         if (sortCol != null) {
             qw.orderBy(pq.isDesc() ? sortCol.desc() : sortCol.asc());
         } else if (pq.hasOrderBy()) {
-            throw new BusinessException(400, "非法排序字段: " + pq.getOrderByColumn());
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.illegal-sort-field", pq.getOrderByColumn());
         } else {
             qw.orderBy(SYS_TENANT.CREATE_TIME.desc());
         }
@@ -130,13 +131,13 @@ public class SysTenantService {
     @Transactional
     public Long onboard(SysTenant tenant, String adminPassword) {
         if (tenant.getTenantCode() == null || tenant.getTenantCode().isBlank()) {
-            throw new BusinessException(400, "租户编码不能为空");
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.tenant-code-required");
         }
         if (adminPassword == null || adminPassword.isBlank()) {
-            throw new BusinessException(400, "初始管理员密码不能为空");
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.tenant-admin-password-required");
         }
         if (findByCode(tenant.getTenantCode()) != null) {
-            throw new BusinessException(422, "租户编码已存在: " + tenant.getTenantCode());
+            throw new BusinessException(ResultCode.BUSINESS_VIOLATION, "error.tenant-code-exists", tenant.getTenantCode());
         }
         if (tenant.getStatus() == null) tenant.setStatus(0);
 
@@ -180,7 +181,7 @@ public class SysTenantService {
     public void update(Long id, String tenantName, Integer status, String contact, String domain, Instant expireTime) {
         SysTenant tenant = loadById(id);
         if (tenant == null) {
-            throw new BusinessException(404, "租户不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.tenant");
         }
         if (tenantName != null) tenant.setTenantName(tenantName);
         if (status != null) tenant.setStatus(status);
@@ -188,7 +189,7 @@ public class SysTenantService {
         if (domain != null) tenant.setDomain(domain);
         if (expireTime != null) tenant.setExpireTime(expireTime);
         if (tenantMapper.update(tenant) == 0) {
-            throw new BusinessException(409, "数据已变更，请刷新后重试");
+            throw new BusinessException(ResultCode.OPTIMISTIC_LOCK_CONFLICT, "error.optimistic-lock");
         }
     }
 
@@ -200,10 +201,10 @@ public class SysTenantService {
         for (Long id : ids) {
             SysTenant tenant = loadById(id);
             if (tenant == null) {
-                throw new BusinessException(404, "租户不存在: " + id);
+                throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity.id", "entity.tenant", id);
             }
             if (id.equals(properties.getPlatformTenantId())) {
-                throw new BusinessException(422, "不允许删除平台租户");
+                throw new BusinessException(ResultCode.BUSINESS_VIOLATION, "error.platform-tenant-undeletable");
             }
             tenantMapper.deleteById(id);
         }

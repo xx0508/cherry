@@ -1,6 +1,7 @@
 package com.cherry.system.service;
 
 import com.cherry.common.core.PageQuery;
+import com.cherry.common.core.ResultCode;
 import com.cherry.common.exception.BusinessException;
 import com.cherry.system.domain.SysOperLog;
 import com.cherry.system.mapper.SysOperLogMapper;
@@ -55,7 +56,7 @@ public class SysOperLogService {
         if (sortCol != null) {
             qw.orderBy(pq.isDesc() ? sortCol.desc() : sortCol.asc());
         } else if (pq.hasOrderBy()) {
-            throw new BusinessException(400, "非法排序字段: " + pq.getOrderByColumn());
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.illegal-sort-field", pq.getOrderByColumn());
         } else {
             qw.orderBy(SYS_OPER_LOG.OPER_TIME.desc());
         }

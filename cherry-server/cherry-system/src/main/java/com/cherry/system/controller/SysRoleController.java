@@ -3,6 +3,7 @@ package com.cherry.system.controller;
 import com.cherry.common.core.PageQuery;
 import com.cherry.common.core.PageResult;
 import com.cherry.common.core.Result;
+import com.cherry.common.core.ResultCode;
 import com.cherry.common.exception.BusinessException;
 import com.cherry.framework.log.BusinessType;
 import com.cherry.framework.log.Log;
@@ -76,7 +77,7 @@ public class SysRoleController {
     public Result<SysRoleDetailVo> getInfo(@PathVariable Long roleId) {
         SysRoleDetailVo detail = roleService.selectDetail(roleId);
         if (detail == null) {
-            throw new BusinessException(404, "角色不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.role");
         }
         return Result.ok(detail);
     }
@@ -99,7 +100,7 @@ public class SysRoleController {
     @PreAuthorize("@pms.hasPermission('system:role:edit')")
     public Result<Void> edit(@RequestBody RoleBody body) {
         if (body.id() == null) {
-            throw new BusinessException(400, "角色 id 不能为空");
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.id-required", "entity.role");
         }
         roleService.update(body.id(), body.roleName(), body.roleKey(), body.roleSort(),
                 body.menuCheckStrictly(), body.deptCheckStrictly());

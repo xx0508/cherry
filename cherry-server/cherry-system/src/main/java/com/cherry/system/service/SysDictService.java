@@ -1,6 +1,7 @@
 package com.cherry.system.service;
 
 import com.cherry.common.core.PageQuery;
+import com.cherry.common.core.ResultCode;
 import com.cherry.common.exception.BusinessException;
 import com.cherry.system.domain.SysDictData;
 import com.cherry.system.domain.SysDictType;
@@ -67,7 +68,7 @@ public class SysDictService {
         if (sortCol != null) {
             qw.orderBy(pq.isDesc() ? sortCol.desc() : sortCol.asc());
         } else if (pq.hasOrderBy()) {
-            throw new BusinessException(400, "非法排序字段: " + pq.getOrderByColumn());
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.illegal-sort-field", pq.getOrderByColumn());
         } else {
             qw.orderBy(SYS_DICT_TYPE.CREATE_TIME.desc());
         }
@@ -95,13 +96,13 @@ public class SysDictService {
     public void updateType(Long id, String dictName, String dictType, Integer status) {
         SysDictType type = loadTypeById(id);
         if (type == null) {
-            throw new BusinessException(404, "字典类型不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.dict-type");
         }
         if (dictName != null) type.setDictName(dictName);
         if (dictType != null) type.setDictType(dictType);
         if (status != null) type.setStatus(status);
         if (typeMapper.update(type) == 0) {
-            throw new BusinessException(409, "数据已变更，请刷新后重试");
+            throw new BusinessException(ResultCode.OPTIMISTIC_LOCK_CONFLICT, "error.optimistic-lock");
         }
     }
 
@@ -113,7 +114,7 @@ public class SysDictService {
     public void deleteType(Long id) {
         SysDictType type = loadTypeById(id);
         if (type == null) {
-            throw new BusinessException(404, "字典类型不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.dict-type");
         }
         dataMapper.deleteByQuery(QueryWrapper.create().where(SYS_DICT_DATA.DICT_TYPE.eq(type.getDictType())));
         typeMapper.deleteById(id);
@@ -137,7 +138,7 @@ public class SysDictService {
         if (sortCol != null) {
             qw.orderBy(pq.isDesc() ? sortCol.desc() : sortCol.asc());
         } else if (pq.hasOrderBy()) {
-            throw new BusinessException(400, "非法排序字段: " + pq.getOrderByColumn());
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.illegal-sort-field", pq.getOrderByColumn());
         } else {
             qw.orderBy(SYS_DICT_DATA.DICT_SORT.asc());
         }
@@ -184,7 +185,7 @@ public class SysDictService {
                            String cssClass, String listClass, Integer isDefault, Integer status) {
         SysDictData data = loadDataById(id);
         if (data == null) {
-            throw new BusinessException(404, "字典数据不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.dict-data");
         }
         if (dictSort != null) data.setDictSort(dictSort);
         if (dictLabel != null) data.setDictLabel(dictLabel);
@@ -195,7 +196,7 @@ public class SysDictService {
         if (isDefault != null) data.setIsDefault(isDefault);
         if (status != null) data.setStatus(status);
         if (dataMapper.update(data) == 0) {
-            throw new BusinessException(409, "数据已变更，请刷新后重试");
+            throw new BusinessException(ResultCode.OPTIMISTIC_LOCK_CONFLICT, "error.optimistic-lock");
         }
     }
 
@@ -204,7 +205,7 @@ public class SysDictService {
     public void deleteData(Long id) {
         SysDictData data = loadDataById(id);
         if (data == null) {
-            throw new BusinessException(404, "字典数据不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.dict-data");
         }
         dataMapper.deleteById(id);
     }

@@ -3,6 +3,7 @@ package com.cherry.system.controller;
 import com.cherry.common.core.PageQuery;
 import com.cherry.common.core.PageResult;
 import com.cherry.common.core.Result;
+import com.cherry.common.core.ResultCode;
 import com.cherry.common.exception.BusinessException;
 import com.cherry.system.domain.SysDictData;
 import com.cherry.system.domain.vo.SysDictDataVo;
@@ -61,7 +62,7 @@ public class SysDictDataController {
     public Result<SysDictDataVo> getInfo(@PathVariable Long id) {
         SysDictData data = dictService.loadDataById(id);
         if (data == null) {
-            throw new BusinessException(404, "字典数据不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.dict-data");
         }
         return Result.ok(SysDictDataVo.from(data));
     }
@@ -78,7 +79,7 @@ public class SysDictDataController {
     @PreAuthorize("@pms.hasPermission('system:dict:edit')")
     public Result<Void> edit(@RequestBody DictDataBody body) {
         if (body.id() == null) {
-            throw new BusinessException(400, "字典数据 id 不能为空");
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.id-required", "entity.dict-data");
         }
         dictService.updateData(body.id(), body.dictSort(), body.dictLabel(), body.dictValue(), body.dictType(),
                 body.cssClass(), body.listClass(), body.isDefault(), body.status());

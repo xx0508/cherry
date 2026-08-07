@@ -10,7 +10,8 @@ export default {
     captcha: '验证码',
     captchaPlaceholder: '验证码',
     submit: '登录',
-    loading: '登录中...'
+    loading: '登录中...',
+    failed: '用户名或密码错误'
   },
   navbar: {
     logout: '退出登录',
@@ -24,5 +25,17 @@ export default {
     notFound: '页面不存在',
     backHome: '返回首页',
     networkError: '网络错误，请检查连接'
+  },
+  // §10.5 错误码兜底字典：后端 ProblemDetail.detail 缺失时（filter 级 {code,msg} 响应/网络错误），
+  // 按业务码（=HTTP 码，对齐 ResultCode）查此字典。键即 ResultCode.code。
+  apiError: {
+    400: '请求参数错误',
+    401: '未认证或登录已过期',
+    403: '无权限访问',
+    404: '资源不存在',
+    409: '请求冲突',
+    422: '业务规则违反',
+    429: '请求过于频繁，请稍后重试',
+    500: '服务器内部错误'
   }
 }

@@ -1,6 +1,7 @@
 import axios, { type AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios'
 import { getToken, setToken, removeToken } from '@/utils/auth'
 import { isCryptoPath, prepareCryptoRequest, decryptResponseBody } from '@/utils/crypto'
+import i18n from '@/locales'
 import type { LoginResponse, ProblemDetail } from './types'
 
 /**
@@ -53,6 +54,8 @@ service.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
   if (token) {
     config.headers.set('Authorization', `Bearer ${token}`)
   }
+  // §10.5：Accept-Language 同步前端 i18n locale -> 后端 ProblemDetail.detail 本地化与 UI 语言一致
+  config.headers.set('Accept-Language', i18n.global.locale.value)
   // §7 业务报文加密（VITE_CRYPTO_ENABLED=true 启用）：命中路径随机 AES 密钥 -> RSA 公钥包裹置 X-Crypto-Key、
   // body AES-GCM 加密、iv 置 X-Crypto-Iv；GET 无 body 仅置 X-Crypto-Key 供响应加密。responseType=arraybuffer 以取原始密文。
   // retry（401 refresh 后）复用已加密体（_cryptoEncrypted 标记避对 ciphertext 二次加密，§9）。
@@ -96,12 +99,27 @@ function toApiError(error: AxiosError<ProblemDetail>): ApiError {
     return {
       status,
       code: data?.code,
-      detail: data?.detail,
+      // ProblemDetail.detail 优先；filter 级 {code,msg} 响应无 detail -> 回退 msg（§8/§10.5 双形态兼容）
+      detail: data?.detail ?? (data as { msg?: string } | undefined)?.msg,
       captchaRequired: headers?.['x-captcha-required'] === 'true',
       retryAfter: headers?.['retry-after'] ? Number(headers['retry-after']) : undefined
     }
   }
   return { status: 0, detail: '网络错误，请检查连接' }
+}
+
+/**
+ * 解析错误展示文案（§10.5「后端主导 + 前端兜底」）。
+ * 优先用后端 ProblemDetail.detail（已按 Accept-Language 本地化、前端直渲染）；
+ * detail 缺失（filter 级 {code,msg} 响应未带 detail、网络错误）-> 按业务码/HTTP 码查前端
+ * apiError 字典兜底（zh/en，键对齐 ResultCode.code）；再缺失 -> 网络错误文案。
+ */
+export function resolveApiErrorDetail(err: ApiError): string {
+  if (err.detail) return err.detail
+  const g = i18n.global
+  if (err.code != null && g.te(`apiError.${err.code}`)) return g.t(`apiError.${err.code}`)
+  if (err.status != null && g.te(`apiError.${err.status}`)) return g.t(`apiError.${err.status}`)
+  return g.t('error.networkError')
 }
 
 // 响应拦截：成功解包 response.data；错误归一化 + 401 refresh 重试

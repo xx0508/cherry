@@ -1,6 +1,7 @@
 package com.cherry.system.service;
 
 import com.cherry.common.core.PageQuery;
+import com.cherry.common.core.ResultCode;
 import com.cherry.common.exception.BusinessException;
 import com.cherry.framework.api.CurrentUserProvider;
 import com.cherry.framework.api.UserContext;
@@ -59,7 +60,7 @@ public class SysLogininforService {
         if (sortCol != null) {
             qw.orderBy(pq.isDesc() ? sortCol.desc() : sortCol.asc());
         } else if (pq.hasOrderBy()) {
-            throw new BusinessException(400, "非法排序字段: " + pq.getOrderByColumn());
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.illegal-sort-field", pq.getOrderByColumn());
         } else {
             qw.orderBy(SYS_LOGININFOR.LOGIN_TIME.desc());
         }
@@ -91,11 +92,11 @@ public class SysLogininforService {
      */
     public void unlock(String userName) {
         if (userName == null || userName.isBlank()) {
-            throw new BusinessException(400, "用户名不能为空");
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.username-required");
         }
         UserContext uc = currentUserProvider.current();
         if (uc == null || uc.tenantId() == null) {
-            throw new BusinessException(400, "无租户上下文");
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.no-tenant-context");
         }
         loginAttemptService.reset(uc.tenantId(), userName);
     }

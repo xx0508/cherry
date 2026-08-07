@@ -1,6 +1,7 @@
 package com.cherry.system.service;
 
 import com.cherry.common.core.PageQuery;
+import com.cherry.common.core.ResultCode;
 import com.cherry.common.exception.BusinessException;
 import com.cherry.system.domain.SysConfig;
 import com.cherry.system.mapper.SysConfigMapper;
@@ -53,7 +54,7 @@ public class SysConfigService {
         if (sortCol != null) {
             qw.orderBy(pq.isDesc() ? sortCol.desc() : sortCol.asc());
         } else if (pq.hasOrderBy()) {
-            throw new BusinessException(400, "非法排序字段: " + pq.getOrderByColumn());
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.illegal-sort-field", pq.getOrderByColumn());
         } else {
             qw.orderBy(SYS_CONFIG.CREATE_TIME.desc());
         }
@@ -96,14 +97,14 @@ public class SysConfigService {
     public void update(Long id, String configName, String configKey, String configValue, Integer configType) {
         SysConfig config = loadById(id);
         if (config == null) {
-            throw new BusinessException(404, "参数配置不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.config");
         }
         if (configName != null) config.setConfigName(configName);
         if (configKey != null) config.setConfigKey(configKey);
         if (configValue != null) config.setConfigValue(configValue);
         if (configType != null) config.setConfigType(configType);
         if (configMapper.update(config) == 0) {
-            throw new BusinessException(409, "数据已变更，请刷新后重试");
+            throw new BusinessException(ResultCode.OPTIMISTIC_LOCK_CONFLICT, "error.optimistic-lock");
         }
     }
 
@@ -112,7 +113,7 @@ public class SysConfigService {
     public void delete(Long id) {
         SysConfig config = loadById(id);
         if (config == null) {
-            throw new BusinessException(404, "参数配置不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.config");
         }
         configMapper.deleteById(id);
     }

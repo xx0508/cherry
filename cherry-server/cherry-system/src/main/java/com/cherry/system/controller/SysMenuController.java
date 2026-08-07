@@ -1,6 +1,7 @@
 package com.cherry.system.controller;
 
 import com.cherry.common.core.Result;
+import com.cherry.common.core.ResultCode;
 import com.cherry.common.exception.BusinessException;
 import com.cherry.framework.log.BusinessType;
 import com.cherry.framework.log.Log;
@@ -54,7 +55,7 @@ public class SysMenuController {
     public Result<SysMenuVo> getInfo(@PathVariable Long menuId) {
         SysMenu menu = menuService.loadById(menuId);
         if (menu == null) {
-            throw new BusinessException(404, "菜单不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.menu");
         }
         return Result.ok(SysMenuVo.from(menu));
     }
@@ -73,7 +74,7 @@ public class SysMenuController {
     @PreAuthorize("@pms.hasPermission('system:menu:edit')")
     public Result<Void> edit(@RequestBody MenuBody body) {
         if (body.id() == null) {
-            throw new BusinessException(400, "菜单 id 不能为空");
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.id-required", "entity.menu");
         }
         menuService.update(body.id(), body.parentId(), body.menuName(), body.orderNum(), body.path(),
                 body.component(), body.menuType(), body.visible(), body.status(), body.perms(),

@@ -1,5 +1,6 @@
 package com.cherry.system.service;
 
+import com.cherry.common.core.ResultCode;
 import com.cherry.common.exception.BusinessException;
 import com.cherry.system.domain.SysDept;
 import com.cherry.system.domain.vo.TreeSelectVo;
@@ -83,11 +84,11 @@ public class SysDeptService {
     public void update(Long id, Long parentId, String deptName, Integer orderNum, Integer status) {
         SysDept dept = loadById(id);
         if (dept == null) {
-            throw new BusinessException(404, "部门不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.dept");
         }
         if (parentId != null) {
             if (parentId.equals(id)) {
-                throw new BusinessException(422, "上级部门不能为自身");
+                throw new BusinessException(ResultCode.BUSINESS_VIOLATION, "error.dept-parent-self");
             }
             dept.setParentId(parentId);
         }
@@ -95,7 +96,7 @@ public class SysDeptService {
         if (orderNum != null) dept.setOrderNum(orderNum);
         if (status != null) dept.setStatus(status);
         if (deptMapper.update(dept) == 0) {
-            throw new BusinessException(409, "数据已变更，请刷新后重试");
+            throw new BusinessException(ResultCode.OPTIMISTIC_LOCK_CONFLICT, "error.optimistic-lock");
         }
     }
 
@@ -105,13 +106,13 @@ public class SysDeptService {
     public void delete(Long deptId) {
         SysDept dept = loadById(deptId);
         if (dept == null) {
-            throw new BusinessException(404, "部门不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.dept");
         }
         if (deptMapper.selectCountByQuery(QueryWrapper.create().where(SYS_DEPT.PARENT_ID.eq(deptId))) > 0) {
-            throw new BusinessException(422, "存在下级部门，不允许删除");
+            throw new BusinessException(ResultCode.BUSINESS_VIOLATION, "error.dept-has-children");
         }
         if (userMapper.selectCountByQuery(QueryWrapper.create().where(SYS_USER.DEPT_ID.eq(deptId))) > 0) {
-            throw new BusinessException(422, "部门下存在用户，不允许删除");
+            throw new BusinessException(ResultCode.BUSINESS_VIOLATION, "error.dept-has-users");
         }
         deptMapper.deleteById(deptId);
     }

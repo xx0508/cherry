@@ -3,6 +3,7 @@ package com.cherry.system.controller;
 import com.cherry.common.core.PageQuery;
 import com.cherry.common.core.PageResult;
 import com.cherry.common.core.Result;
+import com.cherry.common.core.ResultCode;
 import com.cherry.common.exception.BusinessException;
 import com.cherry.framework.log.BusinessType;
 import com.cherry.framework.log.Log;
@@ -65,7 +66,7 @@ public class SysTenantController {
     public Result<SysTenantVo> getInfo(@PathVariable Long id) {
         SysTenant tenant = tenantService.loadById(id);
         if (tenant == null) {
-            throw new BusinessException(404, "租户不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.tenant");
         }
         return Result.ok(SysTenantVo.from(tenant));
     }
@@ -90,7 +91,7 @@ public class SysTenantController {
     @PreAuthorize("@pms.hasPermission('system:tenant:edit')")
     public Result<Void> edit(@RequestBody TenantBody body) {
         if (body.id() == null) {
-            throw new BusinessException(400, "租户 id 不能为空");
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.id-required", "entity.tenant");
         }
         tenantService.update(body.id(), body.tenantName(), body.status(), body.contact(), body.domain(), body.expireTime());
         return Result.ok();

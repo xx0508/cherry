@@ -1,5 +1,6 @@
 package com.cherry.system.service;
 
+import com.cherry.common.core.ResultCode;
 import com.cherry.common.exception.BusinessException;
 import com.cherry.system.domain.SysMenu;
 import com.cherry.system.domain.SysRoleMenu;
@@ -127,11 +128,11 @@ public class SysMenuService {
                        String menuType, Integer visible, Integer status, String perms, String icon, Integer isCache) {
         SysMenu menu = loadById(id);
         if (menu == null) {
-            throw new BusinessException(404, "菜单不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.menu");
         }
         if (parentId != null) {
             if (parentId.equals(id)) {
-                throw new BusinessException(422, "上级菜单不能为自身");
+                throw new BusinessException(ResultCode.BUSINESS_VIOLATION, "error.menu-parent-self");
             }
             menu.setParentId(parentId);
         }
@@ -146,7 +147,7 @@ public class SysMenuService {
         if (icon != null) menu.setIcon(icon);
         if (isCache != null) menu.setIsCache(isCache);
         if (menuMapper.update(menu) == 0) {
-            throw new BusinessException(409, "数据已变更，请刷新后重试");
+            throw new BusinessException(ResultCode.OPTIMISTIC_LOCK_CONFLICT, "error.optimistic-lock");
         }
     }
 
@@ -154,10 +155,10 @@ public class SysMenuService {
     public void delete(Long menuId) {
         SysMenu menu = loadById(menuId);
         if (menu == null) {
-            throw new BusinessException(404, "菜单不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.menu");
         }
         if (menuMapper.selectCountByQuery(QueryWrapper.create().where(SYS_MENU.PARENT_ID.eq(menuId))) > 0) {
-            throw new BusinessException(422, "存在子菜单，不允许删除");
+            throw new BusinessException(ResultCode.BUSINESS_VIOLATION, "error.menu-has-children");
         }
         // sys_role_menu 引用残留无害（menu 软删后 selectListByIds 不返、perm 自然失效，§5.4）
         menuMapper.deleteById(menuId);

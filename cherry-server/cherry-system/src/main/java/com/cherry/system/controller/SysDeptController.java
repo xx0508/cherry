@@ -1,6 +1,7 @@
 package com.cherry.system.controller;
 
 import com.cherry.common.core.Result;
+import com.cherry.common.core.ResultCode;
 import com.cherry.common.exception.BusinessException;
 import com.cherry.framework.log.BusinessType;
 import com.cherry.framework.log.Log;
@@ -52,7 +53,7 @@ public class SysDeptController {
     public Result<SysDeptVo> getInfo(@PathVariable Long deptId) {
         SysDept dept = deptService.loadById(deptId);
         if (dept == null) {
-            throw new BusinessException(404, "部门不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.dept");
         }
         return Result.ok(SysDeptVo.from(dept));
     }
@@ -74,7 +75,7 @@ public class SysDeptController {
     @PreAuthorize("@pms.hasPermission('system:dept:edit')")
     public Result<Void> edit(@RequestBody DeptBody body) {
         if (body.id() == null) {
-            throw new BusinessException(400, "部门 id 不能为空");
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.id-required", "entity.dept");
         }
         deptService.update(body.id(), body.parentId(), body.deptName(), body.orderNum(), body.status());
         return Result.ok();

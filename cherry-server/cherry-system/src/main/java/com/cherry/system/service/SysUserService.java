@@ -2,6 +2,7 @@ package com.cherry.system.service;
 
 import com.cherry.common.constant.SecurityConstants;
 import com.cherry.common.core.PageQuery;
+import com.cherry.common.core.ResultCode;
 import com.cherry.common.exception.BusinessException;
 import com.cherry.framework.api.LoginUserLoadPort;
 import com.cherry.framework.api.TenantContextHolder;
@@ -199,7 +200,7 @@ public class SysUserService implements LoginUserLoadPort {
         if (sortCol != null) {
             qw.orderBy(pq.isDesc() ? sortCol.desc() : sortCol.asc());
         } else if (pq.hasOrderBy()) {
-            throw new BusinessException(400, "非法排序字段: " + pq.getOrderByColumn());
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.illegal-sort-field", pq.getOrderByColumn());
         } else {
             qw.orderBy(SYS_USER.CREATE_TIME.desc());
         }
@@ -220,7 +221,7 @@ public class SysUserService implements LoginUserLoadPort {
      */
     public Long insert(SysUser user, String rawPassword, List<Long> roleIds) {
         if (rawPassword == null || rawPassword.isBlank()) {
-            throw new BusinessException(400, "密码不能为空");
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.password-required");
         }
         user.setPassword(passwordEncoder.encode(rawPassword));
         if (user.getStatus() == null) user.setStatus(0);
@@ -239,7 +240,7 @@ public class SysUserService implements LoginUserLoadPort {
                        String phone, Integer sex, String remark) {
         SysUser user = loadById(id);
         if (user == null) {
-            throw new BusinessException(404, "用户不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.user");
         }
         if (deptId != null) user.setDeptId(deptId);
         if (userName != null) user.setUserName(userName);
@@ -249,7 +250,7 @@ public class SysUserService implements LoginUserLoadPort {
         if (sex != null) user.setSex(sex);
         if (remark != null) user.setRemark(remark);
         if (userMapper.update(user) == 0) {
-            throw new BusinessException(409, "数据已变更，请刷新后重试");
+            throw new BusinessException(ResultCode.OPTIMISTIC_LOCK_CONFLICT, "error.optimistic-lock");
         }
     }
 
@@ -265,7 +266,7 @@ public class SysUserService implements LoginUserLoadPort {
             guardNotSystemUser(userId);
             SysUser user = loadById(userId);
             if (user == null) {
-                throw new BusinessException(404, "用户不存在: " + userId);
+                throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity.id", "entity.user", userId);
             }
             userSessionPort.kickUser(userId);   // 软删即踢（§4.2）
             userRoleMapper.deleteByQuery(QueryWrapper.create().where(SYS_USER_ROLE.USER_ID.eq(userId)));
@@ -276,16 +277,16 @@ public class SysUserService implements LoginUserLoadPort {
     /** 重置密码（查后改 + 改密强制重登 kick，§6.3）。禁改系统账号。 */
     public void resetPwd(Long userId, String rawPassword) {
         if (rawPassword == null || rawPassword.isBlank()) {
-            throw new BusinessException(400, "密码不能为空");
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.password-required");
         }
         guardNotSystemUser(userId);
         SysUser user = loadById(userId);
         if (user == null) {
-            throw new BusinessException(404, "用户不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.user");
         }
         user.setPassword(passwordEncoder.encode(rawPassword));
         if (userMapper.update(user) == 0) {
-            throw new BusinessException(409, "数据已变更，请刷新后重试");
+            throw new BusinessException(ResultCode.OPTIMISTIC_LOCK_CONFLICT, "error.optimistic-lock");
         }
         userSessionPort.kickUser(userId);   // 改密强制重登（§6.3）
     }
@@ -295,11 +296,11 @@ public class SysUserService implements LoginUserLoadPort {
         guardNotSystemUser(userId);
         SysUser user = loadById(userId);
         if (user == null) {
-            throw new BusinessException(404, "用户不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.user");
         }
         user.setStatus(status);
         if (userMapper.update(user) == 0) {
-            throw new BusinessException(409, "数据已变更，请刷新后重试");
+            throw new BusinessException(ResultCode.OPTIMISTIC_LOCK_CONFLICT, "error.optimistic-lock");
         }
         if (status != null && status == 1) {
             userSessionPort.kickUser(userId);   // 停用即踢（§4.2）
@@ -311,7 +312,7 @@ public class SysUserService implements LoginUserLoadPort {
         guardNotSystemUser(userId);
         SysUser user = loadById(userId);
         if (user == null) {
-            throw new BusinessException(404, "用户不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.user");
         }
         assignRoles(userId, user.getTenantId(), roleIds);
         userSessionPort.kickUser(userId);
@@ -327,7 +328,7 @@ public class SysUserService implements LoginUserLoadPort {
         guardNotSystemUser(userId);
         SysUser user = loadById(userId);
         if (user == null) {
-            throw new BusinessException(404, "用户不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.user");
         }
         return TenantContextHolder.runAsTenant(user.getTenantId(), () -> {
             List<Long> roleIds = userRoleMapper.selectListByQuery(
@@ -365,7 +366,7 @@ public class SysUserService implements LoginUserLoadPort {
     /** 禁操作系统账号 {@code __system__}（id=1，§5.3） */
     private void guardNotSystemUser(Long userId) {
         if (userId != null && userId == SecurityConstants.SYSTEM_USER_ID) {
-            throw new BusinessException(422, "不允许操作系统账号");
+            throw new BusinessException(ResultCode.BUSINESS_VIOLATION, "error.system-user-protected");
         }
     }
 

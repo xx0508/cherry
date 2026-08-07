@@ -1,6 +1,7 @@
 package com.cherry.system.service;
 
 import com.cherry.common.core.PageQuery;
+import com.cherry.common.core.ResultCode;
 import com.cherry.common.exception.BusinessException;
 import com.cherry.framework.api.TenantContextHolder;
 import com.cherry.system.domain.SysApi;
@@ -74,7 +75,7 @@ public class SysAppService {
         if (sortCol != null) {
             qw.orderBy(pq.isDesc() ? sortCol.desc() : sortCol.asc());
         } else if (pq.hasOrderBy()) {
-            throw new BusinessException(400, "非法排序字段: " + pq.getOrderByColumn());
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.illegal-sort-field", pq.getOrderByColumn());
         } else {
             qw.orderBy(SYS_APP.CREATE_TIME.desc());
         }
@@ -95,11 +96,11 @@ public class SysAppService {
      */
     public AppCreatedVo insert(Long tenantId, String appName, Integer rateQps, Long rateDay) {
         if (appName == null || appName.isBlank()) {
-            throw new BusinessException(400, "应用名称不能为空");
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.app-name-required");
         }
         Integer keyVersion = crypto.latestKeyVersion();
         if (keyVersion == null) {
-            throw new BusinessException(500, "app_secret AES 密钥未配置（cherry.security.app-secret-aes-keys，§10.2）");
+            throw new BusinessException(ResultCode.INTERNAL_ERROR, "error.app-secret-key-missing");
         }
         String appKey = generateAppKey();
         String plainSecret = generateSecret();
@@ -120,14 +121,14 @@ public class SysAppService {
     public void update(Long id, String appName, Integer status, Integer rateQps, Long rateDay) {
         SysApp app = loadById(id);
         if (app == null) {
-            throw new BusinessException(404, "应用不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.app");
         }
         if (appName != null) app.setAppName(appName);
         if (status != null) app.setStatus(status);
         app.setRateQps(rateQps);
         app.setRateDay(rateDay);
         if (appMapper.update(app) == 0) {
-            throw new BusinessException(409, "数据已变更，请刷新后重试");
+            throw new BusinessException(ResultCode.OPTIMISTIC_LOCK_CONFLICT, "error.optimistic-lock");
         }
     }
 
@@ -136,7 +137,7 @@ public class SysAppService {
     public void delete(Long id) {
         SysApp app = loadById(id);
         if (app == null) {
-            throw new BusinessException(404, "应用不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.app");
         }
         TenantContextHolder.<Void>runAsTenant(app.getTenantId(), () -> {
             appApiMapper.deleteByQuery(QueryWrapper.create().where(SYS_APP_API.APP_ID.eq(id)));
@@ -152,17 +153,17 @@ public class SysAppService {
     public AppCreatedVo resetSecret(Long id) {
         SysApp app = loadById(id);
         if (app == null) {
-            throw new BusinessException(404, "应用不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.app");
         }
         Integer keyVersion = crypto.latestKeyVersion();
         if (keyVersion == null) {
-            throw new BusinessException(500, "app_secret AES 密钥未配置（§10.2）");
+            throw new BusinessException(ResultCode.INTERNAL_ERROR, "error.app-secret-key-missing");
         }
         String plainSecret = generateSecret();
         app.setAppSecret(crypto.encrypt(plainSecret, keyVersion));
         app.setAppSecretKeyVersion(keyVersion);
         if (appMapper.update(app) == 0) {
-            throw new BusinessException(409, "数据已变更，请刷新后重试");
+            throw new BusinessException(ResultCode.OPTIMISTIC_LOCK_CONFLICT, "error.optimistic-lock");
         }
         return new AppCreatedVo(app.getId(), app.getAppKey(), plainSecret);
     }
@@ -181,7 +182,7 @@ public class SysAppService {
     public List<Long> loadAuthApiIds(Long appId) {
         SysApp app = loadById(appId);
         if (app == null) {
-            throw new BusinessException(404, "应用不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.app");
         }
         return TenantContextHolder.runAsTenant(app.getTenantId(), () ->
                 appApiMapper.selectListByQuery(
@@ -198,7 +199,7 @@ public class SysAppService {
     public void assignAuth(Long appId, List<Long> apiIds) {
         SysApp app = loadById(appId);
         if (app == null) {
-            throw new BusinessException(404, "应用不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.app");
         }
         TenantContextHolder.<Void>runAsTenant(app.getTenantId(), () -> {
             appApiMapper.deleteByQuery(QueryWrapper.create().where(SYS_APP_API.APP_ID.eq(appId)));

@@ -3,6 +3,7 @@ package com.cherry.system.controller;
 import com.cherry.common.core.PageQuery;
 import com.cherry.common.core.PageResult;
 import com.cherry.common.core.Result;
+import com.cherry.common.core.ResultCode;
 import com.cherry.common.exception.BusinessException;
 import com.cherry.framework.log.BusinessType;
 import com.cherry.framework.log.Log;
@@ -59,7 +60,7 @@ public class SysConfigController {
     public Result<SysConfigVo> getInfo(@PathVariable Long id) {
         SysConfig config = configService.loadById(id);
         if (config == null) {
-            throw new BusinessException(404, "参数配置不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.config");
         }
         return Result.ok(SysConfigVo.from(config));
     }
@@ -88,7 +89,7 @@ public class SysConfigController {
     @PreAuthorize("@pms.hasPermission('system:config:edit')")
     public Result<Void> edit(@RequestBody ConfigBody body) {
         if (body.id() == null) {
-            throw new BusinessException(400, "参数配置 id 不能为空");
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.id-required", "entity.config");
         }
         configService.update(body.id(), body.configName(), body.configKey(), body.configValue(), body.configType());
         return Result.ok();

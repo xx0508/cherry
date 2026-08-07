@@ -1,5 +1,6 @@
 package com.cherry.system.service;
 
+import com.cherry.common.core.ResultCode;
 import com.cherry.common.exception.BusinessException;
 import com.cherry.framework.api.CurrentUserProvider;
 import com.cherry.framework.api.UserContext;
@@ -126,7 +127,7 @@ public class SysRoleService {
         if (sortCol != null) {
             qw.orderBy(pq.isDesc() ? sortCol.desc() : sortCol.asc());
         } else if (pq.hasOrderBy()) {
-            throw new BusinessException(400, "非法排序字段: " + pq.getOrderByColumn());
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.illegal-sort-field", pq.getOrderByColumn());
         } else {
             qw.orderBy(SYS_ROLE.ROLE_SORT.asc());
         }
@@ -187,12 +188,12 @@ public class SysRoleService {
                        Integer menuCheckStrictly, Integer deptCheckStrictly) {
         SysRole role = loadById(id);
         if (role == null) {
-            throw new BusinessException(404, "角色不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.role");
         }
         if (roleKey != null && !roleKey.equals(role.getRoleKey())) {
             // 改名命中超管键：仅平台租户角色允许（且禁止把平台超管角色的键改掉、致超管判定失效，§6.2）
             if (isSuperAdminRole(role)) {
-                throw new BusinessException(422, "不能修改超管角色的角色键");
+                throw new BusinessException(ResultCode.BUSINESS_VIOLATION, "error.super-admin-role-key-readonly");
             }
             guardRoleKey(roleKey, role.getTenantId());
             role.setRoleKey(roleKey);
@@ -202,7 +203,7 @@ public class SysRoleService {
         if (menuCheckStrictly != null) role.setMenuCheckStrictly(menuCheckStrictly);
         if (deptCheckStrictly != null) role.setDeptCheckStrictly(deptCheckStrictly);
         if (roleMapper.update(role) == 0) {
-            throw new BusinessException(409, "数据已变更，请刷新后重试");
+            throw new BusinessException(ResultCode.OPTIMISTIC_LOCK_CONFLICT, "error.optimistic-lock");
         }
     }
 
@@ -216,7 +217,7 @@ public class SysRoleService {
         for (Long roleId : roleIds) {
             SysRole role = loadById(roleId);
             if (role == null) {
-                throw new BusinessException(404, "角色不存在: " + roleId);
+                throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity.id", "entity.role", roleId);
             }
             guardNotSuperAdminRole(role);
             kickUsersOfRole(roleId);
@@ -228,12 +229,12 @@ public class SysRoleService {
     public void changeStatus(Long roleId, Integer status) {
         SysRole role = loadById(roleId);
         if (role == null) {
-            throw new BusinessException(404, "角色不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.role");
         }
         guardNotSuperAdminRole(role);
         role.setStatus(status);
         if (roleMapper.update(role) == 0) {
-            throw new BusinessException(409, "数据已变更，请刷新后重试");
+            throw new BusinessException(ResultCode.OPTIMISTIC_LOCK_CONFLICT, "error.optimistic-lock");
         }
         kickUsersOfRole(roleId);
     }
@@ -244,16 +245,16 @@ public class SysRoleService {
      */
     public void updateDataScope(Long roleId, Integer dataScope, List<Long> deptIds) {
         if (dataScope == null || dataScope < 1 || dataScope > 5) {
-            throw new BusinessException(400, "非法数据范围值");
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.illegal-data-scope");
         }
         SysRole role = loadById(roleId);
         if (role == null) {
-            throw new BusinessException(404, "角色不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.role");
         }
         guardNotSuperAdminRole(role);
         role.setDataScope(dataScope);
         if (roleMapper.update(role) == 0) {
-            throw new BusinessException(409, "数据已变更，请刷新后重试");
+            throw new BusinessException(ResultCode.OPTIMISTIC_LOCK_CONFLICT, "error.optimistic-lock");
         }
         // 替换 sys_role_dept（仅 data_scope=2 存自定义部门集，其余清空，§5.4）
         roleDeptMapper.deleteByQuery(QueryWrapper.create().where(SYS_ROLE_DEPT.ROLE_ID.eq(roleId)));
@@ -276,7 +277,7 @@ public class SysRoleService {
     public void updateRoleMenu(Long roleId, List<Long> menuIds) {
         SysRole role = loadById(roleId);
         if (role == null) {
-            throw new BusinessException(404, "角色不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.role");
         }
         roleMenuMapper.deleteByQuery(QueryWrapper.create().where(SYS_ROLE_MENU.ROLE_ID.eq(roleId)));
         if (menuIds != null) {
@@ -306,14 +307,14 @@ public class SysRoleService {
     private void guardRoleKey(String roleKey, Long tenantId) {
         if (roleKey != null && roleKey.equals(properties.getSuperAdminRoleKey())
                 && (tenantId == null || !tenantId.equals(properties.getPlatformTenantId()))) {
-            throw new BusinessException(422, "非平台租户不能使用超管角色键「" + roleKey + "」");
+            throw new BusinessException(ResultCode.BUSINESS_VIOLATION, "error.super-admin-role-key-forbidden", roleKey);
         }
     }
 
     /** 超管角色禁删/禁停用（§6.2）：平台租户 + 超管键的角色本身受保护 */
     private void guardNotSuperAdminRole(SysRole role) {
         if (isSuperAdminRole(role)) {
-            throw new BusinessException(422, "不允许操作超管角色");
+            throw new BusinessException(ResultCode.BUSINESS_VIOLATION, "error.super-admin-role-protected");
         }
     }
 
