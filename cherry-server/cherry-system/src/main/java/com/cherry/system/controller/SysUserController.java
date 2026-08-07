@@ -8,6 +8,7 @@ import com.cherry.framework.log.BusinessType;
 import com.cherry.framework.log.Log;
 import com.cherry.system.domain.SysUser;
 import com.cherry.system.domain.vo.SysUserVo;
+import com.cherry.system.domain.vo.UserAuthRoleVo;
 import com.cherry.system.service.SysUserService;
 import com.mybatisflex.core.paginate.Page;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -144,6 +145,13 @@ public class SysUserController {
     public Result<Void> authRole(@RequestBody AuthRoleBody body) {
         userService.authRole(body.userId(), body.roleIds());
         return Result.ok();
+    }
+
+    /** 用户-角色分配对话框初始化（§8：当前 roleIds + 可选角色全集，均取自用户归属租户）。 */
+    @GetMapping("/authRole/{userId}")
+    @PreAuthorize("@pms.hasPermission('system:user:query')")
+    public Result<UserAuthRoleVo> authRoleDetail(@PathVariable Long userId) {
+        return Result.ok(userService.selectAuthRoleDetail(userId));
     }
 
     /** 刷新用户权限（admin 按钮：强制该用户全设备重登，§6.3/§4.2 唯一 kick 入口） */

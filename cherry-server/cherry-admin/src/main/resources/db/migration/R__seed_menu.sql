@@ -4,7 +4,11 @@
 --   约定（§5.3）：勿手工编辑 seed 行；自定义菜单用新 id（雪花大数、不与 seed 固定小 id 撞）。
 --   menu_type：M目录 C菜单 F按钮（§5.2）。
 --   P1 最小树（系统管理 + 系统监控）；P3 起随功能补按钮(F)节点（query/add/edit/remove/export 等 perms）。
+--   P7：补 system/app（开放接口应用管理，§8/§9）；移除 monitor/online（不在 §9 视图清单、无后端端点）。
 -- ============================================================================
+-- 移除历史 seed 行 monitor/online（id=101 及其 perms；§9 monitor 仅 operlog/logininfor）。
+DELETE FROM sys_menu WHERE id = 101 OR perms LIKE 'monitor:online:%';
+
 INSERT INTO sys_menu (id, parent_id, menu_name, order_num, path, component, menu_type, visible, status, perms, icon, is_cache,
                       create_by, update_by, create_time, update_time, deleted, version)
 VALUES
@@ -16,8 +20,8 @@ VALUES
     (6,   1,   '字典管理', 5, 'dict',     'system/dict/index',  'C', 0, 0, 'system:dict:list',  'dict',    0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
     (7,   1,   '参数设置', 6, 'config',   'system/config/index','C', 0, 0, 'system:config:list','edit',    0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
     (8,   1,   '租户管理', 7, 'tenant',   'system/tenant/index', 'C', 0, 0, 'system:tenant:list','tree',    0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (9,   1,   '应用管理', 8, 'app',      'system/app/index',   'C', 0, 0, 'system:app:list',   'app',     0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
     (100, 0,   '系统监控', 2, '/monitor', NULL,                 'M', 0, 0, '',                  'monitor', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
-    (101, 100, '在线用户', 1, 'online',   'monitor/online/index','C', 0, 0, 'monitor:online:list','online', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
     (102, 100, '操作日志', 2, 'operlog',  'monitor/operlog/index','C',0, 0, 'monitor:operlog:list','form',   0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
     (103, 100, '登录日志', 3, 'logininfor','monitor/logininfor/index','C',0,0,'monitor:logininfor:list','logininfor',0,1,1,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6),0,0),
     -- F 按钮（P3a-3，§8 功能权限码；perms 供非超管角色按需授权。超管 @pms 短路、不依赖 perms 授权，§6.2；
@@ -63,11 +67,18 @@ VALUES
     (1062, 8, '新增', 2, '', NULL, 'F', 0, 0, 'system:tenant:add',    '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
     (1063, 8, '修改', 3, '', NULL, 'F', 0, 0, 'system:tenant:edit',   '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
     (1064, 8, '删除', 4, '', NULL, 'F', 0, 0, 'system:tenant:remove', '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
-    -- 操作日志(operlog,102) — P4 §8 监控功能权限码
+    -- 应用(app,9) - P7 §8 开放接口应用管理
+    (1091, 9, '查询',     1, '', NULL, 'F', 0, 0, 'system:app:query',        '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1092, 9, '新增',     2, '', NULL, 'F', 0, 0, 'system:app:add',         '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1093, 9, '修改',     3, '', NULL, 'F', 0, 0, 'system:app:edit',        '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1094, 9, '删除',     4, '', NULL, 'F', 0, 0, 'system:app:remove',      '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1095, 9, '重置密钥', 5, '', NULL, 'F', 0, 0, 'system:app:resetSecret', '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    (1096, 9, '授权',     6, '', NULL, 'F', 0, 0, 'system:app:auth',        '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
+    -- 操作日志(operlog,102) - P4 §8 监控功能权限码
     (1071, 102, '查询', 1, '', NULL, 'F', 0, 0, 'monitor:operlog:query',  '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
     (1072, 102, '删除', 2, '', NULL, 'F', 0, 0, 'monitor:operlog:remove', '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
     (1073, 102, '清空', 3, '', NULL, 'F', 0, 0, 'monitor:operlog:clean',  '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
-    -- 登录日志(logininfor,103) — P4 §8 监控功能权限码
+    -- 登录日志(logininfor,103) - P4 §8 监控功能权限码
     (1081, 103, '查询', 1, '', NULL, 'F', 0, 0, 'monitor:logininfor:query',  '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
     (1082, 103, '删除', 2, '', NULL, 'F', 0, 0, 'monitor:logininfor:remove', '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),
     (1083, 103, '清空', 3, '', NULL, 'F', 0, 0, 'monitor:logininfor:clean',  '#', 0, 1, 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, 0),

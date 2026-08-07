@@ -85,7 +85,24 @@ function toApiError(error: AxiosError<ProblemDetail>): ApiError {
 
 // 响应拦截：成功解包 response.data；错误归一化 + 401 refresh 重试
 service.interceptors.response.use(
-  (response) => response.data,
+  (response) => {
+    const body = response.data
+    // Unwrap /system/* success wrappers (code always 200; errors -> ProblemDetail via HTTP status, §8).
+    // Result<T>={code,msg,data} -> data; PageResult<T>={code,msg,rows,total} -> {rows,total}.
+    // /auth/* direct objects (no numeric code) pass through unchanged.
+    if (body && typeof body === 'object' && !Array.isArray(body)) {
+      const obj = body as Record<string, unknown>
+      if (typeof obj.code === 'number') {
+        if (obj.code !== 200) {
+          // business-error fallback (normative path is ProblemDetail via HTTP status)
+          return Promise.reject({ status: response.status, code: obj.code, detail: obj.msg as string })
+        }
+        if ('rows' in obj && 'total' in obj) return { rows: obj.rows, total: obj.total }
+        if ('data' in obj) return obj.data
+      }
+    }
+    return body
+  },
   async (error: AxiosError<ProblemDetail>) => {
     const original = error.config as InternalAxiosRequestConfig & { _retry?: boolean }
     const status = error.response?.status

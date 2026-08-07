@@ -14,9 +14,11 @@ import com.cherry.system.domain.SysRole;
 import com.cherry.system.domain.SysRoleDept;
 import com.cherry.system.domain.SysUser;
 import com.cherry.system.domain.SysUserRole;
+import com.cherry.system.domain.vo.UserAuthRoleVo;
 import com.cherry.system.mapper.SysRoleDeptMapper;
 import com.cherry.system.mapper.SysUserMapper;
 import com.cherry.system.mapper.SysUserRoleMapper;
+import com.cherry.system.domain.vo.SysRoleVo;
 import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryColumn;
 import com.mybatisflex.core.query.QueryWrapper;
@@ -313,6 +315,28 @@ public class SysUserService implements LoginUserLoadPort {
         }
         assignRoles(userId, user.getTenantId(), roleIds);
         userSessionPort.kickUser(userId);
+    }
+
+    /**
+     * 用户-角色分配对话框初始化（§8）：回显当前 roleIds + 可选角色全集，均取自用户归属租户
+     * （超管跨租户编辑经 {@code runAsTenant(user.tenantId)} 确保口径正确，§3.3）。
+     *
+     * @return {@link UserAuthRoleVo}；用户不存在抛 404、系统账号抛 422
+     */
+    public UserAuthRoleVo selectAuthRoleDetail(Long userId) {
+        guardNotSystemUser(userId);
+        SysUser user = loadById(userId);
+        if (user == null) {
+            throw new BusinessException(404, "用户不存在");
+        }
+        return TenantContextHolder.runAsTenant(user.getTenantId(), () -> {
+            List<Long> roleIds = userRoleMapper.selectListByQuery(
+                            QueryWrapper.create().where(SYS_USER_ROLE.USER_ID.eq(userId)))
+                    .stream().map(SysUserRole::getRoleId).toList();
+            List<SysRoleVo> roles = roleService.selectListAll().stream()
+                    .map(SysRoleVo::from).toList();
+            return new UserAuthRoleVo(roleIds, roles);
+        });
     }
 
     /** 刷新用户权限（admin 按钮：强制该用户全设备重登，§6.3/§4.2 唯一 kick 入口） */

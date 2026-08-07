@@ -155,6 +155,18 @@ public class SysRoleService {
         return new SysRoleDetailVo(SysRoleVo.from(role), menuIds, deptIds);
     }
 
+    /**
+     * 当前租户上下文下全量角色（非分页、按 role_sort 升序；Flex 自动过滤 tenant_id，§5.4）。
+     *
+     * <p>供用户-角色分配对话框枚举可选角色（caller 须在目标租户上下文内：
+     * 普通请求期已就绪；超管跨租户编辑须经 {@code runAsTenant(user.tenantId)} 包裹，§3.3）。
+     * 含停用角色（{@code status=1}）--对话框据 status 标记不可选、已分配的停用角色回显 checked+disabled。
+     */
+    public List<SysRole> selectListAll() {
+        return roleMapper.selectListByQuery(
+                QueryWrapper.create().orderBy(SYS_ROLE.ROLE_SORT.asc()));
+    }
+
     /** 新增（tenant_id 由 Flex TenantFactory 自动填；role_key 超管键守卫，§6.2） */
     public Long insert(SysRole role) {
         guardRoleKey(role.getRoleKey(), currentTenantId());
