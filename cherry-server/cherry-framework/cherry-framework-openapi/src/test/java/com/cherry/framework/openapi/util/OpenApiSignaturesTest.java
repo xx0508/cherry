@@ -3,6 +3,8 @@ package com.cherry.framework.openapi.util;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 
+import java.nio.charset.StandardCharsets;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -45,7 +47,7 @@ class OpenApiSignaturesTest {
 
     @Test
     void sha256Hex_hello_knownVector() {
-        assertThat(OpenApiSignatures.sha256Hex("hello".getBytes()))
+        assertThat(OpenApiSignatures.sha256Hex("hello".getBytes(StandardCharsets.UTF_8)))
                 .isEqualTo("2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824");
     }
 

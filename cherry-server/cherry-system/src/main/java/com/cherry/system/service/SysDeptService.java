@@ -2,7 +2,6 @@ package com.cherry.system.service;
 
 import com.cherry.common.exception.BusinessException;
 import com.cherry.system.domain.SysDept;
-import com.cherry.system.domain.SysUser;
 import com.cherry.system.domain.vo.TreeSelectVo;
 import com.cherry.system.mapper.SysDeptMapper;
 import com.cherry.system.mapper.SysUserMapper;
@@ -163,7 +162,7 @@ public class SysDeptService {
     private List<TreeSelectVo> buildTree(List<SysDept> depts, Long parentId) {
         return depts.stream()
                 .filter(d -> Objects.equals(d.getParentId(), parentId))
-                .sorted(Comparator.comparing(d -> d.getOrderNum() == null ? 0 : d.getOrderNum()))
+                .sorted(Comparator.comparingInt(d -> d.getOrderNum() == null ? 0 : d.getOrderNum()))
                 .map(d -> new TreeSelectVo(d.getId(), d.getDeptName(), buildTree(depts, d.getId())))
                 .toList();
     }

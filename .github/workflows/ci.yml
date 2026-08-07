@@ -1,13 +1,30 @@
 name: ci
 
+# §12.1/§13 P8 全流水线：build -> test(+静态分析) -> SCA -> 构建镜像(GHCR)，各相位带门禁。
+# 三个并行作业（backend/frontend/sca）+ image 作业（依赖 backend+frontend，仅 main 推送触发）。
+
 on:
   push:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build:
-    name: build (JDK 25 + Boot 4.1)
+  # ─────────────────────────────────────────────────────────────────────────
+  # 后端：编译 + 单元/集成 + 静态分析(Spotless/Checkstyle/SpotBugs/ErrorProne)
+  #      + ArchUnit + Testcontainers 集成 + JaCoCo 覆盖率门禁（CoverageGateIT）
+  # cherry.test.realmysql 默认 false：真实 MySQL/Redis flow 测试经
+  # @EnabledIfSystemProperty 守护、CI 自动跳过（需内部 infra，§15）。
+  # CI 实跑：H2 单元 + ApplicationSmokeTest(H2) + CherrySchemaContainerTest(Testcontainers mysql:9.1)
+  # ─────────────────────────────────────────────────────────────────────────
+  backend:
+    name: backend (JDK 25 + Boot 4.1)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,10 +36,11 @@ jobs:
           java-version: '25'
           cache: maven
 
-      # §15：编译 + 单元/集成测试（Testcontainers MySQL 9.x 需 Docker，GHA runner 自带）
-      # 静态分析（Spotless/Checkstyle/SpotBugs/ErrorProne）+ ArchUnit 门禁随 P0 收尾补齐
-      - name: Build & test
-        run: mvn -B -ntp verify -f cherry-server/pom.xml
+      - name: Build, test, static analysis & coverage gate
+        working-directory: cherry-server
+        run: |
+          chmod +x mvnw
+          ./mvnw -B -ntp -P static-analysis verify
 
       - name: Upload JaCoCo report
         if: always()
@@ -31,3 +49,107 @@ jobs:
           name: jacoco-report
           path: cherry-server/**/target/site/jacoco/
           if-no-files-found: warn
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # 前端：Vite8 + Vue3.5 + TS5.9，vue-tsc 类型检查 + vite build
+  # ─────────────────────────────────────────────────────────────────────────
+  frontend:
+    name: frontend (Node 22)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: cherry-web/package-lock.json
+
+      - name: Install & build (vue-tsc --noEmit + vite build)
+        working-directory: cherry-web
+        run: |
+          npm ci
+          npm run build
+
+      - name: Upload frontend dist
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: cherry-web/dist/
+          if-no-files-found: warn
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # SCA：Trivy 扫描源码与依赖锁文件（pom.xml / package-lock.json）。
+  # §12.1「有高危则红」——HIGH+CRITICAL 上报 Security tab（SARIF），仅 CRITICAL 阻断流水线。
+  # 阈值收紧到 HIGH 待依赖树 vetting 后（见 runbook §SCA）。
+  # ─────────────────────────────────────────────────────────────────────────
+  sca:
+    name: sca (Trivy)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write  # upload-sarif 需要
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Trivy fs scan -> SARIF (HIGH+CRITICAL，仅上报)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: sarif
+          output: trivy-results.sarif
+          severity: HIGH,CRITICAL
+
+      - name: Upload SARIF to GitHub Security tab
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-results.sarif
+
+      - name: Trivy fs scan -> CRITICAL 阻断
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: CRITICAL
+          exit-code: 1
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # 镜像：多阶段 Dockerfile 构建并推送 GHCR，仅 main 推送触发。
+  # cherry-admin（上下文 cherry-server/）+ cherry-web（上下文 cherry-web/）。
+  # 镜像层 SCA（trivy image）留待后续相位补；当前 fs SCA 已覆盖依赖层。
+  # ─────────────────────────────────────────────────────────────────────────
+  image:
+    name: image (GHCR)
+    needs: [backend, frontend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write  # push to ghcr.io 需要
+    env:
+      DOCKER_BUILDKIT: '1'  # Dockerfile # syntax + RUN --mount=type=cache 需要 BuildKit
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build & push images
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          ns="$(echo "$REPO" | tr '[:upper:]' '[:lower:]')"
+          sha="sha-${SHA:0:7}"
+          # cherry-admin：eclipse-temurin:25-jdk 构建 -> 25-jre 运行，非 root
+          docker build -t "ghcr.io/$ns/cherry-admin:latest" -t "ghcr.io/$ns/cherry-admin:$sha" cherry-server
+          docker push "ghcr.io/$ns/cherry-admin:latest"
+          docker push "ghcr.io/$ns/cherry-admin:$sha"
+          # cherry-web：node:22-alpine 构建 -> nginx:alpine 托管
+          docker build -t "ghcr.io/$ns/cherry-web:latest" -t "ghcr.io/$ns/cherry-web:$sha" cherry-web
+          docker push "ghcr.io/$ns/cherry-web:latest"
+          docker push "ghcr.io/$ns/cherry-web:$sha"

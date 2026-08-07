@@ -11,6 +11,7 @@ import org.springframework.http.MediaType;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -108,12 +109,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
      * @return 用于限流桶 key 的客户端 IP
      */
     static String resolveClientIp(String remoteAddr, String xffHeader, Set<String> trustedProxies) {
-        if (remoteAddr != null && (isLoopback(remoteAddr) || trustedProxies.contains(remoteAddr.toLowerCase()))) {
+        if (remoteAddr != null && (isLoopback(remoteAddr) || trustedProxies.contains(remoteAddr.toLowerCase(Locale.ROOT)))) {
             if (xffHeader != null && !xffHeader.isBlank()) {
                 String[] hops = xffHeader.split(",");
                 for (int i = hops.length - 1; i >= 0; i--) {
                     String hop = hops[i].trim();
-                    if (hop.isEmpty() || isLoopback(hop) || trustedProxies.contains(hop.toLowerCase())) {
+                    if (hop.isEmpty() || isLoopback(hop) || trustedProxies.contains(hop.toLowerCase(Locale.ROOT))) {
                         continue; // 可信跳：反代追加的自身 peer，跳过、继续向左找原始客户端
                     }
                     return hop; // 右起首个非可信 = 反代记录的真实客户端（左首伪造值不会到达此点）

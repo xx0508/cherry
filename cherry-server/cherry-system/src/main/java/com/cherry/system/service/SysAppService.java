@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import static com.cherry.system.domain.table.SysApiTableDef.SYS_API;
@@ -233,7 +234,7 @@ public class SysAppService {
         if (!pq.hasOrderBy()) {
             return null;
         }
-        return switch (pq.getOrderByColumn().trim().toLowerCase()) {
+        return switch (pq.getOrderByColumn().trim().toLowerCase(Locale.ROOT)) {
             case "app_key" -> SYS_APP.APP_KEY;
             case "create_time" -> SYS_APP.CREATE_TIME;
             default -> null;

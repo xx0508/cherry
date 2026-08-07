@@ -1,0 +1,8 @@
+# 构建上下文排除（避免拷入过期产物/IDE 文件，§12.3）
+**/target/
+target/
+*.iml
+.idea/
+.vscode/
+*.log
+.mvn/wrapper/MavenWrapperDownloader.java

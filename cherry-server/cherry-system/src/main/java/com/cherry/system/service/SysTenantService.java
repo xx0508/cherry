@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 
 import static com.cherry.system.domain.table.SysTenantTableDef.SYS_TENANT;
 
@@ -214,7 +215,7 @@ public class SysTenantService {
         if (!pq.hasOrderBy()) {
             return null;
         }
-        return switch (pq.getOrderByColumn().trim().toLowerCase()) {
+        return switch (pq.getOrderByColumn().trim().toLowerCase(Locale.ROOT)) {
             case "tenant_code" -> SYS_TENANT.TENANT_CODE;
             case "create_time" -> SYS_TENANT.CREATE_TIME;
             default -> null;

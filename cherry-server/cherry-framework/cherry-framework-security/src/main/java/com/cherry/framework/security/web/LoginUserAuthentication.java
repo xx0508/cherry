@@ -21,7 +21,9 @@ public class LoginUserAuthentication extends AbstractAuthenticationToken {
 
     private static final long serialVersionUID = 1L;
 
-    private final LoginUser loginUser;
+    // transient：LoginUser（record）非 Serializable；本令牌为无状态 SecurityFilterChain 请求级构造、
+    // 不经 Java 序列化持久（opaque token，DB 为准），故 principal 不参与序列化（SpotBugs SE_BAD_FIELD）。
+    private final transient LoginUser loginUser;
 
     public LoginUserAuthentication(LoginUser loginUser) {
         this(loginUser, Collections.emptyList());

@@ -2,7 +2,6 @@ package com.cherry.framework.security.web;
 
 import com.cherry.framework.api.LoginUser;
 import com.cherry.framework.api.TokenResult;
-import com.cherry.framework.api.UserContext;
 import com.cherry.framework.api.UserContextHolder;
 import com.cherry.framework.api.UserSessionPort;
 import jakarta.servlet.FilterChain;

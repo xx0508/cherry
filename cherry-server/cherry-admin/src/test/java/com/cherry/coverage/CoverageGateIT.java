@@ -1,6 +1,7 @@
 package com.cherry.coverage;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -23,10 +24,16 @@ import static org.junit.jupiter.api.Assertions.fail;
  * （即 cherry-admin 壳类），恒通过；故以本 IT 解析聚合 CSV 实现真实跨模块门槛。
  * 纯 Java，无 groovy/JSR-223 引擎依赖（JDK25 原生）。
  *
+ * <p>仅在真实 MySQL/Redis 全链路（{@code cherry.test.realmysql=true}）下运行：覆盖率数据
+ * 由各 flow 测试（session/security/openapi/datascope/monitor/dict-config/tenant-onboarding）建立，
+ * CI（GHA）无内部 infra 192.168.100.109，flow 测试跳过 -> 聚合覆盖残缺，门禁无意义故同条件跳过。
+ * CI 仍经 jacoco:report-aggregate 产出报告供查看，只是不在 CI 相位 gate。
+ *
  * <p>CSV 列：GROUP,PACKAGE,CLASS,INSTRUCTION_MISSED,INSTRUCTION_COVERED,
  * BRANCH_MISSED,BRANCH_COVERED,LINE_MISSED,LINE_COVERED,COMPLEXITY_*,METHOD_*
  * （f[7]=LINE_MISSED, f[8]=LINE_COVERED）。
  */
+@EnabledIfSystemProperty(named = "cherry.test.realmysql", matches = "true")
 class CoverageGateIT {
 
     /** §11 整体回归基线（当前 ~59.5%，留 4.5pp 回归余量）。 */

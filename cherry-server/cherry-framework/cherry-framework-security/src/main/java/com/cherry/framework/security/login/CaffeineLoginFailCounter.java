@@ -42,10 +42,15 @@ public class CaffeineLoginFailCounter implements LoginFailCounter {
     @Override
     public int get(String key) {
         Cache.ValueWrapper w = loginFailCache.get(key);
-        if (w == null || w.get() == null) {
+        if (w == null) {
             return 0;
         }
-        return (Integer) w.get();
+        // 取一次局部变量：避免 SpotBugs NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE 误判 w.get() 二次调用
+        Object v = w.get();
+        if (v == null) {
+            return 0;
+        }
+        return (Integer) v;
     }
 
     @Override

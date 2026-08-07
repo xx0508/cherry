@@ -3,7 +3,6 @@ package com.cherry.system.service;
 import com.cherry.common.constant.SecurityConstants;
 import com.cherry.common.core.PageQuery;
 import com.cherry.common.exception.BusinessException;
-import com.cherry.framework.api.CurrentUserProvider;
 import com.cherry.framework.api.LoginUserLoadPort;
 import com.cherry.framework.api.TenantContextHolder;
 import com.cherry.framework.api.UserContext;
@@ -28,6 +27,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -422,7 +422,7 @@ public class SysUserService implements LoginUserLoadPort {
         if (!pq.hasOrderBy()) {
             return null;
         }
-        return switch (pq.getOrderByColumn().trim().toLowerCase()) {
+        return switch (pq.getOrderByColumn().trim().toLowerCase(Locale.ROOT)) {
             case "user_name" -> SYS_USER.USER_NAME;
             case "create_time" -> SYS_USER.CREATE_TIME;
             default -> null;

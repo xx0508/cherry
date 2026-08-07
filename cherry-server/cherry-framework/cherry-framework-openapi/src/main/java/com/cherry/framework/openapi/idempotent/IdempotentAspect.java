@@ -55,7 +55,7 @@ public class IdempotentAspect {
             return pjp.proceed();
         }
         // 原子 check-and-set（§4.1/§10.3，非 check-then-set）
-        Cache.ValueWrapper existing = cache.putIfAbsent(key, Boolean.TRUE);
+        Cache.ValueWrapper existing = cache.putIfAbsent(key, true);
         if (existing != null) {
             throw new BusinessException(409, "重复提交，请勿重复请求");
         }

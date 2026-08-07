@@ -1,0 +1,138 @@
+# prod profile：12-factor env 驱动，无 dev 默认值（§10.2 零硬编码密钥）。
+# 部署形态：docker-compose 单机（§12.3，MySQL+Redis+app+nginx 同源）；prod 缓存默认 redis（L2 跨实例撤销即时性/nonce/幂等，§4.4）。
+# 启动：SPRING_PROFILES_ACTIVE=prod + DB_URL/DB_USERNAME/DB_PASSWORD/REDIS_PASSWORD/APP_SECRET_AES_KEY_V1 env 必须显式提供（无占位兜底）。
+spring:
+  datasource:
+    url: ${DB_URL}                    # 必填：jdbc:mysql://host:3306/cherry?serverTimezone=UTC&useUnicode=true&characterEncoding=utf8&useSSL=true
+    username: ${DB_USERNAME}          # 必填
+    password: ${DB_PASSWORD}          # 必填（零硬编码；经 .env / 外部配置注入）
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      connection-init-sql: "SET time_zone='+00:00'"   # §10.6 会话 TZ=UTC
+      pool-name: cherry-hikari
+      maximum-pool-size: 20           # prod 连接池调优（dev 默认 10）
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false        # prod 安全：勿对被污染/非 Flyway 库静默 baseline（fresh 库从 V1 起正常迁移）
+  # §4.1/§4.3 prod 缓存默认 redis（L2 CompositeTokenCache + 分布式限流；撤销即时性跨实例，§4.4）。
+  # env 可覆盖为 caffeine（单实例无 redis 场景）。none 仅测试用（prod 禁）。
+  cache:
+    type: ${CHERRY_CACHE_TYPE:redis}
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.cache.CacheAutoConfiguration
+  data:
+    redis:
+      host: ${REDIS_HOST}             # 必填
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD}     # 必填（redis 需鉴权，§4.3）
+      lettuce:
+        pool:
+          enabled: true
+          max-active: 32
+          max-idle: 16
+          min-idle: 4
+          max-wait: 2s
+  # §10.4 优雅关停（同 dev）
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  http:
+    clients:
+      connect-timeout: 5s
+      read-timeout: 10s
+
+server:
+  port: 8080
+  shutdown: graceful
+  # §10.1 prod 安全头：HSTS + X-Content-Type-Options + X-Frame-Options（nginx 终止 TLS 后此补充应用层头）
+  forward-headers-strategy: native     # 信任 nginx X-Forwarded-*（scheme/host/port，§12.3 反代后）
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health   # prod 仅暴露 health（info 不暴露敏感构建信息）
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never   # prod 不泄露健康细节（DB/Redis 连通性）；探针仅返 status
+  tracing:
+    sampling:
+      probability: 0.1       # prod 采样 10%（减量；dev/test 全采样）
+
+logging:
+  level:
+    com.cherry: info
+  pattern:
+    level: "%5p [%X{traceId:-},%X{spanId:-}]"
+
+# §10 springdoc：prod 关闭 swagger-ui（API 文档不公网暴露；§12.4 文档内部入口）
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+mybatis-flex:
+  global-config:
+    print-banner: false
+
+# §6.2/§6.3 prod 安全配置（密钥走 env 不入此）
+cherry:
+  slow-sql:
+    threshold-ms: 500
+  security:
+    access-token-ttl: 2h
+    refresh-token-ttl: 7d
+    # §3.3/§6.4 app_secret AES-GCM 密钥：prod 必填（无 dev 全零占位兜底），真实密钥经 APP_SECRET_AES_KEY_V1 env。
+    app-secret-aes-keys:
+      "1": ${APP_SECRET_AES_KEY_V1}
+  openapi:
+    timestamp-window: 5m
+    nonce-min-length: 8
+    default-rate-qps: 10
+    default-rate-day: 10000
+
+# §10.4 Resilience4j（同 dev 口径；prod 可按负载调参）
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        failure-rate-threshold: 50
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+    instances:
+      cherry-default:
+        base-config: default
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 10s
+        cancel-running-future: true
+    instances:
+      cherry-default:
+        base-config: default
+  retry:
+    configs:
+      default:
+        max-attempts: 3
+        wait-duration: 500ms
+        retry-exceptions:
+          - java.io.IOException
+          - java.util.concurrent.TimeoutException
+          - org.springframework.web.client.ResourceAccessException
+    instances:
+      cherry-default:
+        base-config: default
+  bulkhead:
+    configs:
+      default:
+        max-concurrent-calls: 50
+        max-wait-duration: 0
+    instances:
+      cherry-default:
+        base-config: default

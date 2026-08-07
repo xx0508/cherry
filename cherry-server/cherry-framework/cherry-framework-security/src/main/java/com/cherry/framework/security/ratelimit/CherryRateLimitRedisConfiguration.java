@@ -53,6 +53,11 @@ public class CherryRateLimitRedisConfiguration {
                     "bucket4j 分布式限流需 Lettuce 连接工厂，实得: " + connectionFactory.getClass().getName());
         }
         AbstractRedisClient client = lcf.getNativeClient();
+        // getNativeClient() 连接工厂未就绪时可能返 null；防御兜底（SpotBugs NP_NULL，避免末行 client.getClass() NPE）
+        if (client == null) {
+            throw new IllegalStateException(
+                    "bucket4j 分布式限流需已初始化的 Lettuce 原生客户端，实得 null（连接工厂未就绪？）");
+        }
         if (client instanceof RedisClient rc) {
             return Bucket4jLettuce.casBasedBuilder(rc).build();
         }

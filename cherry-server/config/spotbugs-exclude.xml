@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FindBugsFilter xmlns="https://github.com/spotbugs/filter/3.0.0"
+                xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                xsi:schemaLocation="https://github.com/spotbugs/filter/3.0.0 https://raw.githubusercontent.com/spotbugs/spotbugs/4.10.3/spotbugs/etc/findbugsfilter.xsd">
+
+    <!--
+      cherry SpotBugs 排除规则（§12.1）。
+      仅排除「非手写」生成代码与「数据载体」上的已知低价值模式；真正缺陷一律保留、按需修复。
+    -->
+
+    <!-- MyBatis-Flex APT 生成的表定义类（target/generated-sources，非手写；字段全 static） -->
+    <Match>
+        <Class name="~.*TableDef"/>
+    </Match>
+
+    <!-- MapStruct 生成的 Mapper 实现（@Generated，非手写） -->
+    <Match>
+        <Class name="~.*MapperImpl"/>
+    </Match>
+
+    <!--
+      EI_EXPOSE_REP / EI_EXPOSE_REP2：getter 返回 / 构造器存入可变集合引用。
+      全局排除：cherry 的 DTO/VO/record（PageResult.rows、各 *Vo、SysXxx 实体）均为「透明数据载体」，
+      走 JSON 序列化出栈、调用方不持有可变引用；对它们做防御性拷贝徒增开销。
+      框架内部真正持可变状态的服务类（限流桶 / 缓存 / 会话表）经单独 review，不在此列。
+      SpotBugs 重点保留高价值正确性检查（NP/SQL/RCN/equals 等）。
+    -->
+    <Match>
+        <Bug code="EI,EI2"/>
+    </Match>
+
+    <!--
+      NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE：解引用「被调用方法的返回值」可能 null。
+      系统性排除：cherry-system/admin 的 service 层大量形如
+        mapper.selectListByQuery(...).stream().map(...).toList()
+      / mapper.selectListByIds(...).stream()，MyBatis-Flex selectList*/selectListByIds 契约返非空 List（空结果返空表），
+      SpotBugs 不识别该契约，逐处判 FP。逐处加 null 兜底既为死代码又误导（暗示 Flex 可返 null）。
+      真实 null 风险由 NP_NULL_ON_SOME_PATH / NP_ALWAYS_NULL / NP_GUARANTEED_DEREF（仍生效）+
+      集成测试覆盖；Cache/连接工厂等真正可空返回值的解引用已在 framework-security 逐处防御修复。
+    -->
+    <Match>
+        <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
+    </Match>
+</FindBugsFilter>

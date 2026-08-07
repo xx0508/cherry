@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<!DOCTYPE suppressions PUBLIC
+    "-//Checkstyle//DTD SuppressionFilter Configuration 1.2//EN"
+    "https://checkstyle.org/dtds/suppressions_1_2.dtd">
+
+<!-- cherry Checkstyle 抑制规则。
+     生产源严格（camelCase 方法 / UPPER_SNAKE 常量 / 160 行宽）；
+     测试源放开「命名」与「行宽」风格约束——测试天然偏描述：
+       - MethodName：snake_case 测试方法名（如 trustedProxy_honorsXff_ignoresLeftmostSpoof）
+       - ConstantName：snake_case static final ArchRule 字段（ArchUnit 惯用法，如 common_is_jdk_only）
+       - LineLength：ArchUnit .because("…§3.1 DAG…") 架构理据串较长
+     其余规则（空语句 / 圈复杂度 / equals-hashCode 等）在测试源照常生效。 -->
+<suppressions>
+    <!-- 生成代码（MyBatis-Flex APT 产出的 *TableDef、MapStruct *MapperImpl 等）非手写，
+         不经格式化与风格门禁：字段全 UPPER_SNAKE_CASE 列常量会命中 MemberName 等，
+         且无法逐处手改。整目录抑制全部检查（与 SpotBugs 排除 ~.*TableDef/~.*MapperImpl 对齐）。 -->
+    <suppress checks=".*" files=".*[/\\]generated-sources[/\\].*"/>
+
+    <suppress checks="MethodName|ConstantName|LineLength" files=".*[/\\]src[/\\]test[/\\].*"/>
+</suppressions>

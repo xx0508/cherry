@@ -133,7 +133,7 @@ public class OperLogAspect {
         return arg instanceof HttpServletRequest
                 || arg instanceof HttpServletResponse
                 || arg instanceof MultipartFile
-                || arg.getClass().isArray() && arg.getClass().getComponentType() == byte.class;
+                || (arg.getClass().isArray() && arg.getClass().getComponentType() == byte.class);
     }
 
     private String toJson(Object value) {

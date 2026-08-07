@@ -23,6 +23,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -334,7 +335,7 @@ public class SysRoleService {
         if (!pq.hasOrderBy()) {
             return null;
         }
-        return switch (pq.getOrderByColumn().trim().toLowerCase()) {
+        return switch (pq.getOrderByColumn().trim().toLowerCase(Locale.ROOT)) {
             case "role_sort" -> SYS_ROLE.ROLE_SORT;
             case "role_key" -> SYS_ROLE.ROLE_KEY;
             case "create_time" -> SYS_ROLE.CREATE_TIME;

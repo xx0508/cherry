@@ -59,14 +59,13 @@ public class TokenStore {
 
     /** 该用户所有 token_id（caffeine 模式 kick DB 分页枚举，§4.2；limit 1000 防 token 海量打爆） */
     public List<String> findTokenIdsByUser(Long userId) {
-        return tokenMapper.selectListByQuery(
-                        QueryWrapper.create()
-                                .select(SYS_TOKEN.TOKEN_ID)
-                                .where(SYS_TOKEN.USER_ID.eq(userId))
-                                .limit(1000))
-                .stream()
-                .map(SysToken::getTokenId)
-                .toList();
+        List<SysToken> tokens = tokenMapper.selectListByQuery(
+                QueryWrapper.create()
+                        .select(SYS_TOKEN.TOKEN_ID)
+                        .where(SYS_TOKEN.USER_ID.eq(userId))
+                        .limit(1000));
+        // Flex selectListByQuery 契约返非空 List；防御 null 兜底（SpotBugs NP_NULL，安全模块 defense-in-depth）
+        return tokens == null ? List.of() : tokens.stream().map(SysToken::getTokenId).toList();
     }
 
     /** 该用户活跃 token 数（revoked=0；会话上限校验，§6.2；须 runCrossTenant） */

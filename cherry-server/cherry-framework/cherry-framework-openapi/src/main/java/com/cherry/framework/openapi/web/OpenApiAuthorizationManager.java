@@ -11,6 +11,7 @@ import org.springframework.security.authorization.AuthorizationResult;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 
+import java.util.Locale;
 import java.util.function.Supplier;
 
 /**
@@ -44,7 +45,7 @@ public class OpenApiAuthorizationManager implements AuthorizationManager<Request
             return new AuthorizationDecision(false);
         }
         String path = request.getRequestURI();
-        String method = request.getMethod().toUpperCase();
+        String method = request.getMethod().toUpperCase(Locale.ROOT);
         String version = extractVersion(path);
         boolean granted = openApiAuthPort.isAuthorized(appId, path, method, version);
         if (!granted) {

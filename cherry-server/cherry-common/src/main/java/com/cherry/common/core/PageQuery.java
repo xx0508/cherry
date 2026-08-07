@@ -1,5 +1,6 @@
 package com.cherry.common.core;
 
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -89,6 +90,6 @@ public class PageQuery {
         if (allowedColumns == null || allowedColumns.isEmpty()) {
             return false;
         }
-        return allowedColumns.contains(orderByColumn.trim().toLowerCase());
+        return allowedColumns.contains(orderByColumn.trim().toLowerCase(Locale.ROOT));
     }
 }

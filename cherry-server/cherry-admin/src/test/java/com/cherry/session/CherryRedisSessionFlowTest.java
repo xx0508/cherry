@@ -183,17 +183,6 @@ class CherryRedisSessionFlowTest {
         }
     }
 
-    @SuppressWarnings({"rawtypes", "unchecked"})
-    private ResponseEntity<Map> postNoBody(String path, String bearer, String cookie) {
-        try {
-            return client.post().uri(path)
-                    .headers(h -> applyHeaders(h, bearer, cookie))
-                    .retrieve().toEntity(Map.class);
-        } catch (RestClientResponseException e) {
-            return ResponseEntity.status(e.getStatusCode()).build();
-        }
-    }
-
     private void applyHeaders(HttpHeaders h, String bearer, String cookie) {
         if (bearer != null) {
             h.setBearerAuth(bearer);

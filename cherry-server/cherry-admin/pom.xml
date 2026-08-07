@@ -194,6 +194,10 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <!-- §12.1/§12.3 固定产物名（Dockerfile COPY cherry-admin.jar，免版本号漂移） -->
+                    <finalName>cherry-admin</finalName>
+                </configuration>
             </plugin>
             <!-- §15 surefire：转发 cherry.test.realmysql 到测试 JVM（@EnabledIfSystemProperty 守护真实 MySQL 集成测试）。
                  argLine 沿用 Boot 默认 @{argLine}（含 prepare-agent 注入的 jacoco agent），故不经 -DargLine 传 realmysql -->

@@ -39,7 +39,6 @@ import java.util.List;
 public class TokenService implements UserSessionPort {
 
     private final TokenStore tokenStore;
-    private final CacheManager cacheManager;
     private final LoginUserLoadPort loginUserLoadPort;
     private final CherrySecurityProperties properties;
     private final ObjectProvider<TokenReverseIndex> reverseIndex;
@@ -52,7 +51,6 @@ public class TokenService implements UserSessionPort {
                         CherrySecurityProperties properties,
                         ObjectProvider<TokenReverseIndex> reverseIndex) {
         this.tokenStore = tokenStore;
-        this.cacheManager = cacheManager;
         this.loginUserLoadPort = loginUserLoadPort;
         this.properties = properties;
         this.reverseIndex = reverseIndex;

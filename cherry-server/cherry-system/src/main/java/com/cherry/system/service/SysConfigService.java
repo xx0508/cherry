@@ -11,6 +11,8 @@ import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
+import java.util.Locale;
+
 import static com.cherry.system.domain.table.SysConfigTableDef.SYS_CONFIG;
 
 /**
@@ -129,7 +131,7 @@ public class SysConfigService {
         if (!pq.hasOrderBy()) {
             return null;
         }
-        return switch (pq.getOrderByColumn().trim().toLowerCase()) {
+        return switch (pq.getOrderByColumn().trim().toLowerCase(Locale.ROOT)) {
             case "config_key" -> SYS_CONFIG.CONFIG_KEY;
             case "create_time" -> SYS_CONFIG.CREATE_TIME;
             default -> null;

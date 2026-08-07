@@ -14,6 +14,7 @@ import com.mybatisflex.core.query.RawQueryCondition;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Locale;
 
 import static com.cherry.system.domain.table.SysLogininforTableDef.SYS_LOGININFOR;
 
@@ -105,7 +106,7 @@ public class SysLogininforService {
         if (!pq.hasOrderBy()) {
             return null;
         }
-        return switch (pq.getOrderByColumn().trim().toLowerCase()) {
+        return switch (pq.getOrderByColumn().trim().toLowerCase(Locale.ROOT)) {
             case "login_time" -> SYS_LOGININFOR.LOGIN_TIME;
             case "create_time" -> SYS_LOGININFOR.CREATE_TIME;
             default -> null;

@@ -11,6 +11,7 @@ import com.mybatisflex.core.query.RawQueryCondition;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Locale;
 
 import static com.cherry.system.domain.table.SysOperLogTableDef.SYS_OPER_LOG;
 
@@ -87,7 +88,7 @@ public class SysOperLogService {
         if (!pq.hasOrderBy()) {
             return null;
         }
-        return switch (pq.getOrderByColumn().trim().toLowerCase()) {
+        return switch (pq.getOrderByColumn().trim().toLowerCase(Locale.ROOT)) {
             case "create_time" -> SYS_OPER_LOG.CREATE_TIME;
             case "oper_time" -> SYS_OPER_LOG.OPER_TIME;
             default -> null;

@@ -21,6 +21,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -202,7 +203,7 @@ class CherryOpenApiFlowTest {
     private ResponseEntity<Map> signedPost(String path, String appKey, String appSecret, String nonce,
                                            String idempotencyKey, String body) {
         String timestamp = ts();
-        String bodyHash = OpenApiSignatures.sha256Hex(body.getBytes());
+        String bodyHash = OpenApiSignatures.sha256Hex(body.getBytes(StandardCharsets.UTF_8));
         String sigString = OpenApiSignatures.buildSignatureString("POST", path, timestamp, nonce, bodyHash, "");
         String signature = OpenApiSignatures.hmacSha256Hex(appSecret, sigString);
         Map<String, String> headers = authHeaders(appKey, timestamp, nonce, signature);
@@ -274,7 +275,8 @@ class CherryOpenApiFlowTest {
 
     private static long appApiSeq = 910_000L;
 
-    private synchronized long nextAppApiId() {
+    // static synchronized：保护 static 字段 appApiSeq 用类锁而非实例锁（SpotBugs SSD_DO_NOT_USE_INSTANCE_LOCK_ON_SHARED_STATIC_DATA）
+    private static synchronized long nextAppApiId() {
         return ++appApiSeq;
     }
 

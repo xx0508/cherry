@@ -1,0 +1,7 @@
+# 构建上下文排除（避免拷入 node_modules/过期 dist，§12.3）
+node_modules/
+dist/
+.vite/
+*.log
+.idea/
+.vscode/

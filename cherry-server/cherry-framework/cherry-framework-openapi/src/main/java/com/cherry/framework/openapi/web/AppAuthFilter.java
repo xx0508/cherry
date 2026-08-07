@@ -65,7 +65,7 @@ public class AppAuthFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
         // 缓存请求体（算 bodyHash + 供 controller 重复读，§6.4）
-        CachedBodyHttpServletRequest cachedReq = new CachedBodyHttpServletRequest(request);
+        CachedBodyHttpServletRequest cachedReq = CachedBodyHttpServletRequest.wrap(request);
 
         String appKey = cachedReq.getHeader(OpenApiConstants.HEADER_APP_KEY);
         String timestamp = cachedReq.getHeader(OpenApiConstants.HEADER_TIMESTAMP);
@@ -119,7 +119,7 @@ public class AppAuthFilter extends OncePerRequestFilter {
             writeError(response, HttpStatus.INTERNAL_SERVER_ERROR, 500, "防重放缓存不可用");
             return;
         }
-        Cache.ValueWrapper existing = nonceCache.putIfAbsent(nonce, Boolean.TRUE);
+        Cache.ValueWrapper existing = nonceCache.putIfAbsent(nonce, true);
         if (existing != null) {
             writeUnauthorized(response, "请求已重放（nonce 已用）");
             return;

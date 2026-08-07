@@ -220,4 +220,150 @@
         </pluginManagement>
     </build>
 
+    <profiles>
+        <!-- §12.1 静态分析门禁：仅 -P static-analysis 激活。
+             本地 -o 离线构建不激活（插件不在离线仓库即自然跳过）；CI 在线激活。
+             分工：Spotless 格式化卫生 / Checkstyle 命名+复杂度+行宽 / SpotBugs 缺陷扫描 / ErrorProne 编译期（§12.2，见 compiler 配置）。
+             bind 到 verify 阶段，mvn -P static-analysis verify 一并执行。 -->
+        <profile>
+            <id>static-analysis</id>
+            <build>
+                <plugins>
+                    <!-- Spotless：格式化卫生（去无用 import / 去尾空白 / 补尾换行）。
+                         不强制 import 排序（既有代码 import 序不统一，强制排序产无谓 churn）；不格式化 pom 避免 APT 顺序被扰。 -->
+                    <plugin>
+                        <groupId>com.diffplug.spotless</groupId>
+                        <artifactId>spotless-maven-plugin</artifactId>
+                        <version>2.44.5</version>
+                        <configuration>
+                            <java>
+                                <removeUnusedImports/>
+                                <trimTrailingWhitespace/>
+                                <endWithNewline/>
+                            </java>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>spotless-check</id>
+                                <phase>verify</phase>
+                                <goals><goal>check</goal></goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+
+                    <!-- Checkstyle：命名 / 圈复杂度 / 行宽 / 空语句等规则（config/config/checkstyle.xml） -->
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-checkstyle-plugin</artifactId>
+                        <version>3.6.0</version>
+                        <configuration>
+                            <configLocation>${maven.multiModuleProjectDirectory}/config/checkstyle.xml</configLocation>
+                            <suppressionsLocation>${maven.multiModuleProjectDirectory}/config/checkstyle-suppressions.xml</suppressionsLocation>
+                            <includeTestSourceDirectory>true</includeTestSourceDirectory>
+                            <failOnViolation>true</failOnViolation>
+                            <violationSeverity>warning</violationSeverity>
+                            <linkXRef>false</linkXRef>
+                        </configuration>
+                        <dependencies>
+                            <dependency>
+                                <groupId>com.puppycrawl.tools</groupId>
+                                <artifactId>checkstyle</artifactId>
+                                <version>10.26.1</version>
+                            </dependency>
+                        </dependencies>
+                        <executions>
+                            <execution>
+                                <id>checkstyle-check</id>
+                                <phase>verify</phase>
+                                <goals><goal>check</goal></goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+
+                    <!-- SpotBugs：缺陷/坏味道扫描（effort Max + threshold Medium；排出生成代码）。
+                         4.10.3.0 内置 spotbugs 4.10.3 + ASM 9.10.1，支持 JDK 25 字节码 v69（4.9.x 的 ASM 不识别 v69）。 -->
+                    <plugin>
+                        <groupId>com.github.spotbugs</groupId>
+                        <artifactId>spotbugs-maven-plugin</artifactId>
+                        <version>4.10.3.0</version>
+                        <configuration>
+                            <effort>Max</effort>
+                            <threshold>Medium</threshold>
+                            <failOnError>true</failOnError>
+                            <excludeFilterFile>${maven.multiModuleProjectDirectory}/config/spotbugs-exclude.xml</excludeFilterFile>
+                            <includeTests>true</includeTests>
+                        </configuration>
+                        <dependencies>
+                            <dependency>
+                                <groupId>com.github.spotbugs</groupId>
+                                <artifactId>spotbugs</artifactId>
+                                <version>4.10.3</version>
+                            </dependency>
+                        </dependencies>
+                        <executions>
+                            <execution>
+                                <id>spotbugs-check</id>
+                                <phase>verify</phase>
+                                <goals><goal>check</goal></goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+
+                    <!-- ErrorProne：编译期 bug 模式检查（§12.2，最高风险项：Lombok+MapStruct+Flex APT 与 JDK25 共存）。
+                         combine.children=append：error_prone_core 追加在 lombok/mapstruct/flex 之后（Lombok 先改 AST 再由 ErrorProne 检查）；
+                         fork=true 使 add-exports 经 -J 前缀转发至 forked javac JVM 生效（ErrorProne 经 javac 内部 API，JDK25 须显式放开）。
+                         -XDaddTypeAnnotationsToSymbol=true：ErrorProne 2.46+ 在 JDK21+ 须此标志。
+                         既有 APT 链不变，ErrorProne 仅作「读者」叠加检查。 -->
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-compiler-plugin</artifactId>
+                        <configuration>
+                            <fork>true</fork>
+                            <annotationProcessorPaths combine.children="append">
+                                <path>
+                                    <groupId>com.google.errorprone</groupId>
+                                    <artifactId>error_prone_core</artifactId>
+                                    <version>2.50.0</version>
+                                </path>
+                            </annotationProcessorPaths>
+                            <compilerArgs combine.children="append">
+                                <arg>-XDcompilePolicy=simple</arg>
+                                <!-- -Xep 选项须随 -Xplugin:ErrorProne 一并传入（独立 compilerArg 会被 javac 当未知旗标拒收）。
+                                     Lombok1.18.38 的 JavadocOps_8 未实现 JDK25 新增的 Tokens.Comment.stripIndent()，
+                                     ErrorProne 全部 javadoc 系检查经 getDocCommentTree 触发 AbstractMethodError 致 forked
+                                     编译器崩溃；均为 Javadoc 文档 lint（非正确性/安全检查），Boot4.1/JDK25/Lombok BOM
+                                     硬约束下整族禁用，升级 Lombok 后可逐项恢复。
+                                     MissingOverride 一并禁用：MyBatis-Flex 生成的 *TableDef.as() 未带 @Override，
+                                     全部命中且为生成代码不可改（手写覆盖已一致使用 @Override）。 -->
+                                <arg>-Xplugin:ErrorProne -Xep:AlmostJavadoc:OFF -Xep:EmptyBlockTag:OFF -Xep:EscapedEntity:OFF -Xep:UnescapedEntity:OFF -Xep:InheritDoc:OFF -Xep:InvalidBlockTag:OFF -Xep:InvalidInlineTag:OFF -Xep:InvalidLink:OFF -Xep:InvalidParam:OFF -Xep:InvalidSnippet:OFF -Xep:InvalidThrows:OFF -Xep:InvalidThrowsLink:OFF -Xep:MalformedInlineTag:OFF -Xep:MissingSummary:OFF -Xep:NotJavadoc:OFF -Xep:PreferThrowsTag:OFF -Xep:ReturnFromVoid:OFF -Xep:UnrecognisedJavadocTag:OFF -Xep:UrlInSee:OFF -Xep:MissingOverride:OFF</arg>
+                                <arg>-XDaddTypeAnnotationsToSymbol=true</arg>
+                                <arg>--should-stop=ifError=FLOW</arg>
+                                <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED</arg>
+                                <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED</arg>
+                                <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED</arg>
+                                <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED</arg>
+                                <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.main=ALL-UNNAMED</arg>
+                                <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED</arg>
+                                <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.parser=ALL-UNNAMED</arg>
+                                <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.processing=ALL-UNNAMED</arg>
+                                <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED</arg>
+                                <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED</arg>
+                                <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED</arg>
+                                <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED</arg>
+                                <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED</arg>
+                                <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED</arg>
+                                <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.main=ALL-UNNAMED</arg>
+                                <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED</arg>
+                                <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.parser=ALL-UNNAMED</arg>
+                                <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.processing=ALL-UNNAMED</arg>
+                                <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED</arg>
+                                <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED</arg>
+                            </compilerArgs>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+
 </project>

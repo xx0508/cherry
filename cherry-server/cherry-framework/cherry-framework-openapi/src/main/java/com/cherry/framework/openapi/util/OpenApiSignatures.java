@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -34,7 +35,7 @@ public final class OpenApiSignatures {
     /** 构造签名串（§6.4：method\npath\ntimestamp\nnonce\nbodyHash\nsortedQuery）。 */
     public static String buildSignatureString(String method, String path, String timestamp,
                                               String nonce, String bodyHash, String sortedQuery) {
-        return method.toUpperCase() + "\n"
+        return method.toUpperCase(Locale.ROOT) + "\n"
                 + path + "\n"
                 + timestamp + "\n"
                 + nonce + "\n"

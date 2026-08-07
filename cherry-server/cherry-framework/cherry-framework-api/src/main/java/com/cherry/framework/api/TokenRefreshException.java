@@ -1,5 +1,7 @@
 package com.cherry.framework.api;
 
+import java.util.Locale;
+
 /**
  * refresh 轮换异常（§6.3）。{@link UserSessionPort#refresh(String)} 失败时抛出，携带原因供
  * AuthController（P3）/stub 映射 401。与 {@link Invalid} 不同：本异常用于签发失败（refresh 端点），
@@ -24,7 +26,7 @@ public class TokenRefreshException extends RuntimeException {
     private final Reason reason;
 
     public TokenRefreshException(Reason reason) {
-        super("refresh " + reason.name().toLowerCase());
+        super("refresh " + reason.name().toLowerCase(Locale.ROOT));
         this.reason = reason;
     }
 

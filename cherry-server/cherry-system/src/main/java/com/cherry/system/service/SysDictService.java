@@ -14,6 +14,7 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Locale;
 
 import static com.cherry.system.domain.table.SysDictDataTableDef.SYS_DICT_DATA;
 import static com.cherry.system.domain.table.SysDictTypeTableDef.SYS_DICT_TYPE;
@@ -222,7 +223,7 @@ public class SysDictService {
         if (!pq.hasOrderBy()) {
             return null;
         }
-        return switch (pq.getOrderByColumn().trim().toLowerCase()) {
+        return switch (pq.getOrderByColumn().trim().toLowerCase(Locale.ROOT)) {
             case "dict_type" -> SYS_DICT_TYPE.DICT_TYPE;
             case "create_time" -> SYS_DICT_TYPE.CREATE_TIME;
             default -> null;
@@ -233,7 +234,7 @@ public class SysDictService {
         if (!pq.hasOrderBy()) {
             return null;
         }
-        return switch (pq.getOrderByColumn().trim().toLowerCase()) {
+        return switch (pq.getOrderByColumn().trim().toLowerCase(Locale.ROOT)) {
             case "dict_sort" -> SYS_DICT_DATA.DICT_SORT;
             case "create_time" -> SYS_DICT_DATA.CREATE_TIME;
             default -> null;

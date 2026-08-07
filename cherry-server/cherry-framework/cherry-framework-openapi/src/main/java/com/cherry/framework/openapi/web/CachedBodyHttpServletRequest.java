@@ -20,16 +20,23 @@ import java.nio.charset.StandardCharsets;
  *
  * <p>无 body（GET 等）缓存为空数组。仅 {@code /openapi/**} 链使用，不影响内网链。
  */
-public class CachedBodyHttpServletRequest extends HttpServletRequestWrapper {
+public final class CachedBodyHttpServletRequest extends HttpServletRequestWrapper {
 
     private final byte[] cachedBody;
 
-    public CachedBodyHttpServletRequest(HttpServletRequest request) throws IOException {
-        super(request);
-        // 一次性读全 body；无 body（GET）-> 空数组
+    /**
+     * 工厂：先读全 body（可能抛 IOException）再构造对象--I/O 在对象构造之前完成，
+     * 构造器本身不抛，免 CT_CONSTRUCTOR_THROW 终结器攻击（SpotBugs）。无 body（GET）-> 空数组。
+     */
+    public static CachedBodyHttpServletRequest wrap(HttpServletRequest request) throws IOException {
         try (ServletInputStream is = request.getInputStream()) {
-            this.cachedBody = is.readAllBytes();
+            return new CachedBodyHttpServletRequest(request, is.readAllBytes());
         }
+    }
+
+    private CachedBodyHttpServletRequest(HttpServletRequest request, byte[] body) {
+        super(request);
+        this.cachedBody = body;
     }
 
     /** @return 缓存的 body 字节（无 body 为空数组，非 null） */

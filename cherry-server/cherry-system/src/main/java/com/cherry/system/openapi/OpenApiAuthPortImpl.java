@@ -2,7 +2,6 @@ package com.cherry.system.openapi;
 
 import com.cherry.framework.api.OpenApiAuthPort;
 import com.cherry.system.domain.SysApi;
-import com.cherry.system.domain.SysAppApi;
 import com.cherry.system.mapper.SysApiMapper;
 import com.cherry.system.mapper.SysAppApiMapper;
 import com.mybatisflex.core.query.QueryWrapper;

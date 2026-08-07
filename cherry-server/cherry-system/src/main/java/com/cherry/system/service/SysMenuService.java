@@ -83,7 +83,7 @@ public class SysMenuService {
                 .filter(m -> "M".equals(m.getMenuType()) || "C".equals(m.getMenuType()))
                 .filter(m -> m.getStatus() == null || m.getStatus() == 0)
                 .filter(m -> m.getVisible() == null || m.getVisible() == 0)
-                .sorted(Comparator.comparing(m -> m.getOrderNum() == null ? 0 : m.getOrderNum()))
+                .sorted(Comparator.comparingInt(m -> m.getOrderNum() == null ? 0 : m.getOrderNum()))
                 .toList();
         return buildRouters(routerMenus, 0L);
     }
