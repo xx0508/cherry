@@ -1,0 +1,7 @@
+# cherry-web 局部（根 .gitignore 已忽略 node_modules/dist/.env；此处补前端工具产物）
+# EP 组件自动导入声明（vite 构建期生成、可重建，不入库）
+src/types/components.d.ts
+
+# 本地真实后端地址（仅本地、不入库；与根 .env 同口径）
+.env.local
+.env.*.local
