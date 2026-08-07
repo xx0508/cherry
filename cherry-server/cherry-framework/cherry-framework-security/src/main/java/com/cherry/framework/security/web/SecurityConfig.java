@@ -43,6 +43,9 @@ public class SecurityConfig {
             .csrf(csrf -> csrf.disable())
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .addFilterBefore(new TokenAuthFilter(userSessionPort), AuthorizationFilter.class)
+            // §10.1 结构化日志 userId/tenantId（P10）：TokenAuthFilter 命中并推 UserContextHolder 后，
+            // MdcUserContextFilter 写 MDC（请求处理期日志携操作者），finally 清理防虚拟线程泄漏。
+            .addFilterAfter(new MdcUserContextFilter(), TokenAuthFilter.class)
             // 限流先于认证（§6.3 P2b-2）：/auth/login|captcha|refresh per-IP 令牌桶，超限 429、loopback 豁免
             .addFilterBefore(new RateLimitFilter(rateLimiter, properties.getRateLimit()), TokenAuthFilter.class)
             .authorizeHttpRequests(auth -> auth

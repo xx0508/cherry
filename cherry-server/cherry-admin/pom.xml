@@ -94,6 +94,14 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <!-- §10.1 Prometheus 指标 seam（P10）：引入即激活 Boot 的 PrometheusMeterRegistry auto-config
+             + /actuator/prometheus 抓取端点（经 spring-boot-micrometer-metrics，actuator 传递引入）。
+             不引则 /actuator/prometheus 不存在、/actuator/metrics 仍可用（micrometer-core 在场）。
+             版本由 Boot BOM 管（micrometer 1.17.0）。公共标签见 CherryMetricsConfiguration。 -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
         <!-- Boot 3+ starter-web 不再传递 validation，§1 显式加 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

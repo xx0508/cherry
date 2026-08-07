@@ -40,7 +40,10 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        # §10.1 指标端点（P10）：health/info 探针 + metrics（明细）+ prometheus（抓取）。
+        # prometheus 端点仅在 micrometer-registry-prometheus 在场时存在（Boot auto-config 条件装配）。
+        # prod 暴露面收紧见 application-prod.yml；actuator 不经 nginx 反代（prod 不裸露公网，§10.1）。
+        include: health,info,metrics,prometheus
   endpoint:
     health:
       probes:
@@ -54,9 +57,10 @@ management:
 logging:
   level:
     com.cherry: info
-  # §11 traceId/MDC：level 段附 traceId/spanId（micrometer-tracing-bridge-otel 填充 MDC；缺省显示 -）
+  # §11 traceId/MDC：level 段附 traceId/spanId/userId（micrometer-tracing-bridge-otel 填充 MDC traceId/spanId；
+  # MdcUserContextFilter 填充 userId/tenantId，§10.1 结构化日志含 userId）。缺省显示 -。
   pattern:
-    level: "%5p [%X{traceId:-},%X{spanId:-}]"
+    level: "%5p [%X{traceId:-},%X{spanId:-},%X{userId:-}]"
 
 # §10.1/§10.4 慢 SQL 日志阈值（SlowSqlInterceptor；超过阈值记 WARN + SQL，便于性能排查）
 cherry:

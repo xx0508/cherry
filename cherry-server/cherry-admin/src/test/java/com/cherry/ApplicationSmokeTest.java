@@ -84,6 +84,28 @@ class ApplicationSmokeTest {
         assertThat(probe.getBody().get("status")).isEqualTo("UP");
     }
 
+    /** §10.1 Prometheus 指标 seam（P10）：micrometer-registry-prometheus 在场 -> /actuator/prometheus
+     *  抓取端点经 Boot auto-config 暴露；返回 Prometheus 文本格式含 JVM meter + 公共标签 application。 */
+    @Test
+    void actuator_prometheus_exposed() {
+        ResponseEntity<String> prom = client.get().uri("/actuator/prometheus").retrieve().toEntity(String.class);
+        assertThat(prom.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(prom.getBody()).isNotNull();
+        // JVM meter 存在（micrometer-core 自动绑定的 JVM 指标）
+        assertThat(prom.getBody()).contains("jvm_");
+        // 公共标签 application（CherryMetricsConfiguration commonMetricsTags，取 spring.application.name）
+        assertThat(prom.getBody()).contains("application=\"cherry-admin\"");
+    }
+
+    /** §10.1 指标明细端点（P10）：/actuator/metrics 列出可用 meter（JVM/HTTP/HikariCP 等） */
+    @Test
+    void actuator_metrics_exposed() {
+        ResponseEntity<Map> metrics = client.get().uri("/actuator/metrics").retrieve().toEntity(Map.class);
+        assertThat(metrics.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(metrics.getBody()).isNotNull();
+        assertThat(metrics.getBody().get("names")).as("meter 名单").isNotNull();
+    }
+
     /** Task #11：micrometer-tracing-bridge-otel 自动配置 Tracer（请求期填 MDC traceId/spanId）
      *  P0 checkpoint「logs contain traceId」：不仅断言 bean 存在，且实造 span 验证 OTel SDK 真实 + MDC 桥接填充 traceId */
     @Test

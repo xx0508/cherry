@@ -178,6 +178,29 @@ docker compose down -v          # 停并删卷（清库，慎用）
 - **prod / 多实例**：须 Redis（L2 共享）：撤销即时性（删 L2 key）、nonce 防重放、幂等键跨实例正确性。见 [ADR-0005](docs/adr/0005-l1-caffeine-l2-redis-cache.md)。
 - prod 终止 TLS：nginx listen 443 ssl + 证书；后端 `forward-headers-strategy: native`（已配）透传 `X-Forwarded-Proto` 使 refresh cookie `Secure` 生效。
 
+### 6. 可观测性（指标 / 链路 / 日志）
+
+PLAN §13 定位可观测性为**可选 seam**（"仅焙地基"），脚手架已焙三条接入点，按需启用（详见 [ADR-0007](docs/adr/0007-observability-seams.md)）：
+
+- **指标（Prometheus，开箱即用）**：`/actuator/prometheus` + `/actuator/metrics` 已暴露（dev/prod）。Prometheus 抓取配置：
+  ```yaml
+  # prometheus.yml scrape_configs
+  - job_name: cherry
+    metrics_path: /actuator/prometheus
+    static_configs: [{ targets: ['cherry-admin:8080'] }]  # 内网可达即可
+  ```
+  指标含 `jvm_*`/`process_*`/`http_*` + `application="cherry-admin"` common-tag。端点落 catch-all 链（permitAll + 网络隔离，同 health），**勿公网暴露**。
+- **链路（OTel 地基 + agent 接入）**：bridge 已就位（traceId/spanId 入 MDC + 日志）。导出按需挂 OTel Java agent（不引 SDK OTLP，避免无开关隐式导出）：
+  ```bash
+  # 下载 agent：https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases
+  # compose 挂卷 + 设：
+  JAVA_TOOL_OPTIONS=-javaagent:/otel/opentelemetry-javaagent.jar
+  OTEL_EXPORTER_OTLP_ENDPOINT=http://<collector>:4317
+  OTEL_SERVICE_NAME=cherry-admin
+  ```
+  未挂 agent 时 traceId 仅本地日志可见、不影响运行。
+- **日志（结构化 ecs + userId）**：prod 走 Boot 4.1 原生 `logging.structured.format.console: ecs`（含 traceId/spanId/userId 字段）。`MdcUserContextFilter` 请求级写 userId/tenantId 入 MDC（认证后），ecs 自动携带，可按用户/租户/链路关联检索。dev 日志 pattern level 段含 `[%X{traceId:-},%X{spanId:-},%X{userId:-}]`。
+
 ## CI 说明
 
 `ci.yml` 流水线（main push / PR 触发）：

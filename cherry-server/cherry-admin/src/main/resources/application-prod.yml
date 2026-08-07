@@ -52,7 +52,9 @@ management:
   endpoints:
     web:
       exposure:
-        include: health   # prod 仅暴露 health（info 不暴露敏感构建信息）
+        # prod 暴露面收紧（§10.1）：health（探针）+ prometheus（抓取）；metrics/info 不暴露（减面）。
+        # actuator 不经 nginx 反代 -> 仅内网/抓取器可达（prod 不裸露公网，§10.1）。
+        include: health,prometheus
   endpoint:
     health:
       probes:
@@ -65,8 +67,14 @@ management:
 logging:
   level:
     com.cherry: info
+  # §10.1 结构化日志（P10）：prod 走 Boot 4 原生 ECS JSON 格式（含 timestamp/level/logger/thread/
+  # traceId/spanId/userId 等 MDC 字段，便于日志聚合）。dev 保留 console 可读格式（application.yml pattern）。
+  structured:
+    format:
+      console: ecs
+  # 非 structured 回退路径仍带 traceId/spanId/userId（结构化开启时此 pattern 被覆盖）
   pattern:
-    level: "%5p [%X{traceId:-},%X{spanId:-}]"
+    level: "%5p [%X{traceId:-},%X{spanId:-},%X{userId:-}]"
 
 # §10 springdoc：prod 关闭 swagger-ui（API 文档不公网暴露；§12.4 文档内部入口）
 springdoc:
