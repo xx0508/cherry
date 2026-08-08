@@ -2,6 +2,7 @@ package com.cherry.framework.web;
 
 import com.cherry.common.core.ResultCode;
 import com.cherry.common.exception.BusinessException;
+import com.cherry.framework.api.TokenRefreshException;
 import jakarta.annotation.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -68,6 +69,15 @@ public class GlobalExceptionHandler {
             errors.add(new FieldErrorInfo(fe.getField(), fe.getCode(), fe.getRejectedValue()));
         }
         problem.setProperty("errors", errors);
+        return problem;
+    }
+
+    /** refresh 轮换失败 -> 401（§6.3：EXPIRED 自然过期不触发全踢、REPLAYED 内部已 kick 后抛；不细化泄漏原因） */
+    @ExceptionHandler(TokenRefreshException.class)
+    public ProblemDetail handleTokenRefresh(TokenRefreshException ex) {
+        ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.UNAUTHORIZED);
+        applyResultCode(problem, ResultCode.UNAUTHORIZED);
+        problem.setDetail(messageResolver.resolve(ResultCode.UNAUTHORIZED.messageKey(), null));
         return problem;
     }
 

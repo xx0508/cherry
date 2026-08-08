@@ -11,10 +11,13 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
@@ -43,6 +46,9 @@ class CherrySessionFlowTest {
 
     @Autowired
     UserSessionPort userSessionPort;
+
+    @Autowired
+    JdbcTemplate jdbcTemplate;
 
     private RestClient client;
 
@@ -105,6 +111,44 @@ class CherrySessionFlowTest {
         userSessionPort.kickUser(adminId);   // 全设备踢（§4.2 唯一 kick 入口；P3a 不经 HTTP /auth/kick）
         assertThat(get("/auth/userInfo", kickedToken, null).getStatusCode())
                 .as("踢人后 token 即失效（§4.2 全踢）").isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    /** §11 #4 refresh 时序不变量：refresh 自然过期（expires_at<now）先于 CAS 触发 EXPIRED 分支 ->
+     *  401 且**不踢人**（access 仍有效）。区别于 REPLAYED（CAS 失配）才全踢（§4.2/§6.3）。 */
+    @Test
+    void refresh_expired_before_cas_returns_401_without_kicking_access() {
+        // (1) 登录签发
+        ResponseEntity<Map> login = postBody("/auth/login",
+                new AuthController.LoginRequest(null, "admin", "admin123", null, null), null, null);
+        assertThat(login.getStatusCode()).isEqualTo(HttpStatus.OK);
+        String accessToken = (String) login.getBody().get("accessToken");
+        String refreshCookie = extractRefreshCookie(login);
+        assertThat(accessToken).as("access token 签发").isNotBlank();
+        assertThat(refreshCookie).as("refresh cookie 下发").isNotBlank();
+
+        // access 前置有效 + 取 adminId（清理用）
+        ResponseEntity<Map> me = get("/auth/userInfo", accessToken, null);
+        assertThat(me.getStatusCode()).isEqualTo(HttpStatus.OK);
+        long adminId = ((Number) me.getBody().get("userId")).longValue();
+
+        try {
+            // (2) 篡改 refresh 过期时间为 epoch（1970，无时区歧义地「已过期」），模拟 refresh 自然过期
+            jdbcTemplate.update("UPDATE sys_refresh_token SET expires_at = ? WHERE refresh_id = ?",
+                    Timestamp.from(Instant.EPOCH), refreshCookie);
+
+            // (3) refresh -> 401：expires_at<now 先于 CAS 触发 EXPIRED 分支（§4.2 no-kick）
+            assertThat(postNoBody("/auth/refresh", null, refreshCookie).getStatusCode())
+                    .as("refresh 过期 -> EXPIRED 401（§4.2 不踢人分支）")
+                    .isEqualTo(HttpStatus.UNAUTHORIZED);
+
+            // (4) access 仍 200：EXPIRED 不踢人、不撤销 access（§4.2 时序不变量：仅 REPLAYED 才全踢）
+            assertThat(get("/auth/userInfo", accessToken, null).getStatusCode())
+                    .as("refresh EXPIRED 不踢人 -> access 仍有效（§4.2 no-kick）")
+                    .isEqualTo(HttpStatus.OK);
+        } finally {
+            // 清理：踢掉本测试遗留的 admin 会话，避免污染同 context 其他测试的会话状态
+            userSessionPort.kickUser(adminId);
+        }
     }
 
     // ---------------- helpers ----------------

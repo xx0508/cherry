@@ -72,6 +72,9 @@ public class CherrySecurityProperties {
     /** refresh cookie 配置（§6.3：secure 经 env 驱动 dev false/prod true） */
     private RefreshCookie refreshCookie = new RefreshCookie();
 
+    /** 过期会话定时清理配置（§4：sys_token/sys_refresh_token 物理清理 + 反向索引死条目 SREM 收敛） */
+    private SessionCleanup sessionCleanup = new SessionCleanup();
+
     /**
      * 开放接口 app_secret at-rest AES 密钥（§3.3/§6.4/§10.2 seam）。
      *
@@ -170,5 +173,21 @@ public class CherrySecurityProperties {
         private String path = "/auth";
         /** maxAge（默认 7d，对齐 refreshTokenTtl，§4.2） */
         private Duration maxAge = Duration.ofDays(7);
+    }
+
+    /**
+     * 过期会话定时清理配置（§4：死条目由定时清理收敛）。sys_token/sys_refresh_token 继承 BaseAuditEntity
+     * 无 deleted/version、按期物理清理（§5.1）；反向索引（redis SET）的过期 tokenId 经 SREM 收敛。
+     * 低频批量、best-effort（异常不崩主流程）；默认开（matchIfMissing）。
+     */
+    @Getter
+    @Setter
+    public static class SessionCleanup {
+        /** 清理开关（默认开；关则不装配定时任务 bean） */
+        private boolean enabled = true;
+        /** 执行间隔（默认 1h；@Scheduled fixedDelay） */
+        private Duration interval = Duration.ofHours(1);
+        /** 每批扫描上限（默认 500，防单次 DELETE 过大锁表） */
+        private int batchSize = 500;
     }
 }

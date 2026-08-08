@@ -4,6 +4,7 @@ import com.mybatisflex.core.BaseMapper;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * cherry-admin 启动壳。
@@ -18,6 +19,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  */
 @SpringBootApplication
 @MapperScan(basePackages = "com.cherry", markerInterface = BaseMapper.class)
+@EnableScheduling
 public class CherryAdminApplication {
 
     public static void main(String[] args) {

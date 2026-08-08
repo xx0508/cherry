@@ -141,4 +141,37 @@ class ApplicationSmokeTest {
         assertThat(docs.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(docs.getBody()).contains("\"openapi\"");
     }
+
+    /** 4xx/5xx 不抛（保留状态码供断言），供 deny-by-default/认证失败类断言复用：
+     *  RestClient.retrieve() 默认对 4xx/5xx 抛 HttpClient/ServerErrorException，覆写为 no-op 才能拿到 ResponseEntity。 */
+    private ResponseEntity<String> getAllowingError(String uri) {
+        return client.get().uri(uri)
+                .retrieve()
+                .onStatus(s -> s.isError(), (req, res) -> { })
+                .toEntity(String.class);
+    }
+
+    /** §11 #1 三 SecurityFilterChain 隔离共存（§6.1）：openApiChain(@Order 2, /openapi/**) 缺 HMAC 头 ->
+     *  AppAuthFilter 短路写 401（无 DB 查询，H2 smoke 安全）。证明开放接口链独立于内网链。 */
+    @Test
+    void openapi_chain_rejects_without_hmac_401() {
+        ResponseEntity<String> resp = getAllowingError("/openapi/ping");
+        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    /** §11 #1 内网链（@Order 1, /auth/**, /system/**, /monitor/**）：/auth/userInfo 需认证，
+     *  无 Bearer 头 -> authenticationEntryPoint 401。证明内网链独立于开放接口链。 */
+    @Test
+    void intranet_chain_rejects_without_token_401() {
+        ResponseEntity<String> resp = getAllowingError("/auth/userInfo");
+        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    /** §11 #1 catch-all 链（@Order LOWEST_PRECEDENCE, /**）：/unknown 命中 denyAll（actuator/error/docs 之外），
+     *  deny-by-default -> 403。证明三链按 @Order+matcher 顺序匹配，未匹配路径兜底拒绝而非 404 透传应用。 */
+    @Test
+    void catchall_chain_deny_by_default_403() {
+        ResponseEntity<String> resp = getAllowingError("/unknown");
+        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
 }

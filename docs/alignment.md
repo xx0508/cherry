@@ -2,6 +2,8 @@
 
 > 审计日期：2026-08-04　|　基准 commit：`a5f076e`（P11）　|　CI run `31250701373`：✅ success（backend/frontend/sca/image 四 job 全绿，5.2 min）
 >
+> **闭合更新（2026-08-04）：** §6.3 硬化（commit `7e9112e`）+ §4 定时清理 + §11 五项测试（本提交）闭合全部 7 处 ❌ 与 2 处 §6 ⚠️。下文对应行已标 ✅，总览与缺口优先级同步更新。
+>
 > 方法：逐条比对 PLAN.md §1–§16 设计与实际代码，每条结论附 `file:line` 证据。§11–§16 经独立审计 agent 全量走读；§1–§10 关键项经人工复核验证。
 
 ## 图例
@@ -22,22 +24,22 @@
 | §1 技术栈 | 9 | 1 | 0 | 1 | 11 |
 | §2 JDK25/Boot4 | 3 | 0 | 0 | 0 | 3 |
 | §3 模块结构 | 6 | 1 | 0 | 1 | 8 |
-| §4 缓存会话 | 7 | 0 | 1 | 0 | 8 |
+| §4 缓存会话 | 8 | 0 | 0 | 0 | 8 |
 | §5 数据库 | 6 | 0 | 0 | 0 | 6 |
-| §6 权限 | 12 | 3 | 1 | 0 | 16 |
+| §6 权限 | 15 | 1 | 0 | 0 | 16 |
 | §7 报文加密 | 4 | 0 | 0 | 0 | 4 |
 | §8 API 清单 | 2 | 1 | 0 | 0 | 3 |
 | §9 前端 | 5 | 1 | 0 | 0 | 6 |
 | §10 横切 | 8 | 2 | 0 | 0 | 10 |
-| §11 测试 | 9 | 4 | 5 | 0 | 18 |
+| §11 测试 | 14 | 4 | 0 | 0 | 18 |
 | §12 工程实践 | 14 | 1 | 0 | 3 | 18 |
 | §13 实施阶段 | 8 | 1 | 0 | 0 | 9 |
 | §14 风险 | 16 | 0 | 0 | 2 | 18 |
 | §15 显式未覆盖 | 8 | 2 | 0 | 0 | 10 |
 | §16 硬不变量 | 13 | 0 | 0 | 0 | 13 |
-| **合计** | **130** | **17** | **7** | **7** | **161** |
+| **合计** | **139** | **15** | **0** | **7** | **161** |
 
-**结论：161 项中 130 对齐（81%）、17 部分、7 缺失、7 偏差。§16 全部 13 条硬不变量 100% 对齐。缺失项集中于 §11 测试覆盖（实现已存在、缺针对性测试）与 §4/§6 个别功能。**
+**结论：161 项中 139 对齐（86%）、15 部分、0 缺失、7 偏差。§16 全部 13 条硬不变量 100% 对齐。原 7 处缺失已全部闭合：§4 过期 token 定时清理、§6.3 密码策略（强度/历史/过期）+ refresh cookie secure 外部化 + logout 清 cookie、§11 五项针对性测试（双过滤链共存/dummy BCrypt/超管双闸负向/refresh 过期不踢/oper_log 审计字段）。**
 
 ---
 
@@ -89,7 +91,7 @@
 | 反向索引踢人（无 token_version） | ✅ | `TokenReverseIndex.java`；`TokenService.java:289-294`（`kickUser` 经 `runCrossTenant`） |
 | DB CAS `used=0` 轮换 | ✅ | `TokenService.java:219-225`（`markRefreshUsedCas`，`affected==0` 判重放） |
 | 缓存命中复检 `expiresAt > now` | ✅ | `TokenService.java:321-322` |
-| 过期 token / 反向索引死条目定时清理 | ❌ | 全仓无 `@Scheduled`。§4 设计预期"加死条目由定时清理 SREM 收敛"未落地。低危：反向索引受并发会话上限（默认 10）约束、token 自然过期 |
+| 过期 token / 反向索引死条目定时清理 | ✅ | `SessionCleanupTask.java`（`@Scheduled(fixedDelayString="${...session-cleanup.interval:PT1H}")`、`@ConditionalOnProperty` 缺省启用）；`TokenStore.findExpiredTokens/deleteTokensByIds/deleteExpiredOrUsedRefresh`；`CherryAdminApplication` `@EnableScheduling`；`CherrySecurityProperties.SessionCleanup`（enabled/interval/batchSize）；`SessionCleanupTaskTest` 4 例（SREM+删除/no-op/无反向索引/异常吞） |
 
 ## §5 数据库
 
@@ -109,8 +111,8 @@
 | 不透明 token（签发/校验/刷新/登出/踢人） | ✅ | `TokenService.java`；`CherrySessionFlowTest.java:55-108` 验全生命周期 |
 | refresh expires_at 先于 CAS 校验（不折叠进 CAS WHERE） | ✅ | `TokenService.java:203-206`（过期→401 不踢）vs `:219-225`（CAS） |
 | refresh cookie：httpOnly+SameSite=Strict | ✅ | `AuthController.java:238,241` |
-| **refresh cookie secure 硬编码 false** | ⚠️ | `AuthController.java:239` `.secure(false)` 注释"dev HTTP；prod secure(true)"。**无 profile/属性驱动**，prod 须手改。§6.3:310 要求"均 httpOnly+Secure+SameSite" |
-| **logout 未 Clear refresh cookie** | ⚠️ | `AuthController.java:191-201` 返 `ok().build()`，无 `Set-Cookie: Max-Age=0`。§6.3:310 要求"logout Clear"。缓解：服务端已废 refresh_id，cookie 失效但浏览器仍留 7d 残 cookie |
+| refresh cookie：httpOnly+Secure+SameSite=Strict | ✅ | `AuthController.java:246-255`（`.secure(rc.isSecure())`、`sameSite`、`httpOnly`）；`CherrySecurityProperties.RefreshCookie.secure` env 外部化（prod `${CHERRY_REFRESH_COOKIE_SECURE:true}`，§6.3 硬化 commit `7e9112e`） |
+| logout Clear refresh cookie | ✅ | `AuthController.java:199-211` 返 `Set-Cookie: Max-Age=0`（`expiredRefreshCookie()`，§6.3 硬化 commit `7e9112e`） |
 | RBAC @PreAuthorize 经 @pms | ✅ | `PermissionService.java:27`（`@Component("pms")`）；ArchUnit `preAuthorize_method_uses_pms`（`CherryArchitectureTest.java:160-165`） |
 | 超管双闸（platform tenant + super-admin role_key） | ✅ | `PermissionService.java:111-123`（同时校验两者） |
 | 双过滤链（/openapi vs /system+/auth） | ✅ | `SecurityConfig.java:30`；`@Order`+`RequestMatcher` |
@@ -119,7 +121,7 @@
 | dummy BCrypt 等时化（用户不存在） | ✅ | `AuthController.java:81-82,99,146-152`（固定 dummyHash、等 cost 比对） |
 | 开放接口 HMAC+nonce 防重放 | ✅ | `AppAuthFilter.java:46`；`openapi:nonce` 缓存 `putIfAbsent` 原子；`CherryOpenApiFlowTest.java:41` 验重放→401 |
 | 签名常量时间比对 | ✅ | `MessageDigest.isEqual`（§6.4 要求） |
-| **密码策略：强度/历史/过期** | ❌ | §6.3:313 要求强度校验+密码历史（`sys_user_password`）+过期提醒。`sys_user_password` 表 DDL 存在（`DataScopeTables.java:31` 引用）但**无消费逻辑**：无 `validatePassword`/`changePassword`/密码历史校验代码。仅登录失败升级已实现 |
+| 密码策略：强度/历史/过期 | ✅ | §6.3 硬化（commit `7e9112e`）：`PasswordPolicyService`（strength 校验 + history 查 `sys_user_password` + expiry 提醒 `isExpiringSoon`）+ `/auth/password/change` 自助改密端点 + 登录 `X-Password-Expiring` 头；`PasswordPolicyServiceTest` 10 例 |
 
 ## §7 业务报文加密
 
@@ -184,15 +186,15 @@
 | Testcontainers MySQL 9.1 | ✅ | `CherrySchemaContainerTest.java:27` |
 | `cherry.test.realmysql` 转发 | ✅ | `pom.xml:51`；`cherry-admin/pom.xml:217,255`（surefire/failsafe `systemPropertyVariables`） |
 
-### 测试缺口（❌ 缺失 — 实现已存在、缺针对性测试）
+### 测试缺口（已闭合 ✅ — 实现已存在、针对性测试已补齐，本提交）
 
-| # | 缺口 | 实现 | 缺失测试 |
+| # | 缺口 | 实现 | 守护测试 |
 |---|---|---|---|
-| 1 | 双过滤链运行期共存 | `SecurityConfig.java:30` | 无专用测试验 `/openapi/**` 只走 AppAuthFilter、`/system/**` 只走 TokenAuthFilter、catch-all `/**` deny-by-default、`/error` permitAll 不串链 |
-| 2 | dummy BCrypt 结构测试 | `AuthController.java:146-152` | 无测试验用户不存在时跑 dummy BCrypt |
-| 3 | 超管双闸负向测试 | `PermissionService.java:111-123` | 无测试验非平台租户自建 `role_key=admin` **不**获超管权限 |
-| 4 | refresh expires_at 先于 CAS 测试 | `TokenService.java:203-206` | 无测试验 `expires_at<now`（unused、`used=0`）返 401 且**不触发全踢** |
-| 5 | oper_log create_by/tenant_id 断言 | `OperLogAspect.java` | `CherryMonitorFlowTest.java:96-114` 验记录可查，但不断言 `create_by=event.userId`、`tenant_id=event.tenantId`（非 NONE 哨兵） |
+| 1 | 双过滤链运行期共存 | `SecurityConfig.java:30` | `ApplicationSmokeTest`（smoke/H2/CI）：`openapi_chain_rejects_without_hmac_401`/`intranet_chain_rejects_without_token_401`/`catchall_chain_deny_by_default_403` 验三链 @Order+matcher 隔离（/openapi->401、/auth->401、/unknown->403 deny-by-default） |
+| 2 | dummy BCrypt 结构测试 | `AuthController.java:146-152` | `AuthControllerTest`（unit/CI）：user==null 验 `matches(password,dummyHash)` 触发+401；反例 user 存在+密码错只跑真实比对、dummy 不触发 |
+| 3 | 超管双闸负向测试 | `PermissionService.java:111-123` | `PermissionServiceTest`（unit/CI）：平台+admin role 短路 true；非平台租户持 admin role_key 不放行（防提权）；平台+非超管 role 不短路；system 作用域永不短路；普通用户持权放行 |
+| 4 | refresh expires_at 先于 CAS 测试 | `TokenService.java:203-206` | `CherrySessionFlowTest.refresh_expired_before_cas_returns_401_without_kicking_access`（flow/MySQL）：篡改 expires_at=epoch -> refresh 401 且 access 仍 200（EXPIRED 不踢人）；配套 `GlobalExceptionHandler` 加 `@ExceptionHandler(TokenRefreshException.class)`->401（原 500） |
+| 5 | oper_log create_by/tenant_id 断言 | `OperLogAspect.java`/`OperLogEventListener.java` | `CherryMonitorFlowTest.oper_log_carries_operator_audit_fields`（flow/MySQL）：@Log CRUD 后直查 DB 断言 `create_by=ADMIN_ID(2)`、`tenant_id=1`（非 SYSTEM/NONE 哨兵，§16 listener 重建上下文生效） |
 
 ### 测试部分项（⚠️）
 
@@ -309,26 +311,30 @@
 
 ## 缺口优先级排序
 
-### 高（安全/规范偏离，建议尽快补）
+### 已闭合（本批，原 7❌ + 2⚠️ -> 0❌）
 
-1. **密码强度/历史/过期未实现**（§6.3，❌）——`sys_user_password` 表已建但无消费逻辑。P2"安全加固"交付物部分缺失。
-2. **logout 未 Clear refresh cookie**（§6.3，⚠️）——`AuthController.java:191-201`。浏览器留 7d 残 cookie；服务端已废但不符合 §6.3 spec。
-3. **refresh cookie secure 硬编码 false**（§6.3，⚠️）——`AuthController.java:239`。prod 须 true，无 profile 开关。
+- ✅ 密码强度/历史/过期（§6.3，原 ❌）-- commit `7e9112e`：`PasswordPolicyService` + `/auth/password/change` + `sys_user_password` 历史 + `X-Password-Expiring` 头。
+- ✅ logout Clear refresh cookie（§6.3，原 ⚠️）-- commit `7e9112e`：`Set-Cookie: Max-Age=0`。
+- ✅ refresh cookie secure 外部化（§6.3，原 ⚠️）-- commit `7e9112e`：`RefreshCookie.secure` env（prod `${CHERRY_REFRESH_COOKIE_SECURE:true}`）。
+- ✅ 过期 token / 反向索引死条目定时清理（§4，原 ❌）-- 本提交：`SessionCleanupTask` + `@EnableScheduling` + `TokenStore` 清理方法 + `SessionCleanupTaskTest`。
+- ✅ 5 项 §11 针对性测试（§11，原 ❌）-- 本提交：双过滤链共存（smoke）/dummy BCrypt（unit）/超管双闸负向（unit）/refresh 过期不踢（flow）/oper_log 审计字段（flow）。
+
+### 高（安全/规范偏离）
+
+> 原高优先 3 项（密码策略/logout 清 cookie/refresh secure）均已闭合，见上。当前无高优先缺口。
 
 ### 中（防御纵深/工程门禁）
 
-4. **覆盖率门禁未在 CI 生效**（§11，⚠️）——`realmysql=false` 跳过 `CoverageGateIT`，CI 仅出报告不守门。
-5. **5 项 §11 针对性测试缺失**（§11，❌）——双过滤链共存/dummy BCrypt/超管双闸负向/refresh 过期不踢/oper_log 审计字段断言。实现均存在，缺测试守护。
-6. **Resilience4j 装饰未接线**（§10.4/§13 P3，⚠️）——当前无出站消费、无运行期影响；接入出站服务时须补 `@CircuitBreaker`/`@Retry` 装饰。
-7. **CSP/HSTS 安全头未实现**（§10/§15，⚠️）——prod 须落地枚举。
-8. **CORS `*` 无 prod 守卫**（§6/§15，⚠️）——§15 自列未覆盖，部署期须收敛白名单。
+1. 覆盖率门禁未在 CI 生效（§11，⚠️）-- `realmysql=false` 跳过 `CoverageGateIT`，CI 仅出报告不守门。
+2. Resilience4j 装饰未接线（§10.4/§13 P3，⚠️）-- 当前无出站消费、无运行期影响；接入出站服务时须补 `@CircuitBreaker`/`@Retry` 装饰。
+3. CSP/HSTS 安全头未实现（§10/§15，⚠️）-- prod 须落地枚举。
+4. CORS `*` 无 prod 守卫（§6/§15，⚠️）-- §15 自列未覆盖，部署期须收敛白名单。
 
 ### 低（文档/清理/体验）
 
-9. **过期 token / 反向索引死条目无定时清理**（§4，❌）——低危，索引受并发会话上限约束。
-10. **PLAN §1 springdoc 版本表述不准**（§1，➡️）——PLAN 称 3.x，实际 2.8.6（代码正确，建议订正 PLAN）。
-11. **前端字段级 errors 未消费**（§8/§9，⚠️）——表单字段级错误回显未接。
-12. **前端 CI 无 lint 步骤**（§12，⚠️）——build 含类型检查，缺 eslint。
+5. PLAN §1 springdoc 版本表述不准（§1，➡️）-- PLAN 称 3.x，实际 2.8.6（代码正确，建议订正 PLAN）。
+6. 前端字段级 errors 未消费（§8/§9，⚠️）-- 表单字段级错误回显未接。
+7. 前端 CI 无 lint 步骤（§12，⚠️）-- build 含类型检查，缺 eslint。
 
 ---
 
@@ -338,11 +344,11 @@
 
 | 早期笔记 | 订正 | 证据 |
 |---|---|---|
-| "password policy not implemented" | **部分实现**：登录失败验证码升级 ✅ 已实现（`CaffeineLoginFailCounter`/flow test）；仅强度/历史/过期 ❌ | 见 §6 |
+| "password policy not implemented" | **已实现**（commit `7e9112e`）：登录失败验证码升级 ✅ + 密码强度/历史/过期 ✅（`PasswordPolicyService` + `/auth/password/change` + `sys_user_password`）；早期"部分实现"判断已过时 | 见 §6 |
 | "DeptStrategy interface missing" | **已存在**：P4 落地 5 种 data_scope 策略 | `CherryDataScopeFlowTest`；§13 P4 ✅ |
 | "centralized optimistic-lock helper missing" | **非缺口**：14 service 内联 `if (mapper.update(x)==0)` 正是 PLAN §14"service 手查 affected==0"口径 | `SysUserService.java:252,288,302` 等 14 处 |
 | "messages.properties 55 keys" | **实际 53 键**（中英平价） | P11 commit 措辞订正 |
 
 ---
 
-*本对齐文档基于 commit `a5f076e`。后续阶段实施后须同步更新对应区段状态。*
+*本对齐文档基于 commit `a5f076e`，并经 §6.3 硬化（`7e9112e`）+ §4 定时清理 + §11 五项测试（本提交）闭合更新：原 7 处 ❌ 与 2 处 §6 ⚠️ 全部转 ✅，0 缺失。后续阶段实施后须同步更新对应区段状态。*

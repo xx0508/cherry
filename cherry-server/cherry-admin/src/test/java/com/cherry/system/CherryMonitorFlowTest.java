@@ -114,6 +114,30 @@ class CherryMonitorFlowTest {
                 .anyMatch(r -> "字典管理".equals(r.get("title")));
     }
 
+    /** §11 #5 oper_log 审计字段不变量（§16）：@Log 落库行 create_by=真实操作者（admin）、
+     *  tenant_id=操作者租户（非 SYSTEM 哨兵/NONE）。验证 OperLogEventListener 从事件重建上下文生效。 */
+    @Test
+    void oper_log_carries_operator_audit_fields() {
+        String token = login();
+        post(token, "/system/dict/type", Map.of(
+                "dictName", "P4审计字段", "dictType", dictType, "status", 0));
+
+        // 等本方法 oper_log 落库（@Async listener）
+        Awaitility.await().atMost(Duration.ofSeconds(5))
+                .until(() -> operLogByMarker() >= 1);
+
+        // 直查 DB 审计字段（不经 API，绕过任何响应装配掩盖）
+        Map<String, Object> row = jdbc.queryForMap(
+                "SELECT create_by, tenant_id FROM sys_oper_log WHERE tenant_id = 1 AND oper_param LIKE ? LIMIT 1",
+                "%" + dictType + "%");
+        assertThat(((Number) row.get("create_by")).longValue())
+                .as("oper_log.create_by=真实操作者 admin（非 SYSTEM 哨兵，§16）")
+                .isEqualTo(ADMIN_ID);
+        assertThat(((Number) row.get("tenant_id")).longValue())
+                .as("oper_log.tenant_id=操作者租户（非 NONE 哨兵，§16）")
+                .isEqualTo(1L);
+    }
+
     @SuppressWarnings("unchecked")
     @Test
     void operlog_delete_and_clean() {

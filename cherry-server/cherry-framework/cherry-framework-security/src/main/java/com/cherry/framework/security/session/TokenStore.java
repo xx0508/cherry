@@ -129,4 +129,41 @@ public class TokenStore {
         return refreshMapper.updateByQuery(patch,
                 QueryWrapper.create().where(SYS_REFRESH_TOKEN.USER_ID.eq(userId)));
     }
+
+    // ---- 过期清理（§4：定时任务调用，须 runCrossTenant）----
+
+    /** 过期 access token（expires_at < now，取 token_id+user_id 供反向索引 SREM 后再删，§4；LIMIT batchSize） */
+    public List<SysToken> findExpiredTokens(int batchSize) {
+        List<SysToken> tokens = tokenMapper.selectListByQuery(
+                QueryWrapper.create()
+                        .select(SYS_TOKEN.TOKEN_ID, SYS_TOKEN.USER_ID)
+                        .where(SYS_TOKEN.EXPIRES_AT.lt(java.time.Instant.now()))
+                        .limit(batchSize));
+        return tokens != null ? tokens : List.of();
+    }
+
+    /** 按 token_id 批物理删（sys_token 无 deleted、按期物理清理，§5.1） */
+    public int deleteTokensByIds(List<String> tokenIds) {
+        if (tokenIds == null || tokenIds.isEmpty()) {
+            return 0;
+        }
+        return tokenMapper.deleteByQuery(
+                QueryWrapper.create().where(SYS_TOKEN.TOKEN_ID.in(tokenIds)));
+    }
+
+    /** 物理删过期/已消费 refresh（expires_at < now 或 used=1，§4；sys_refresh_token 无 deleted、物理清理） */
+    public int deleteExpiredOrUsedRefresh(int batchSize) {
+        List<SysRefreshToken> stale = refreshMapper.selectListByQuery(
+                QueryWrapper.create()
+                        .select(SYS_REFRESH_TOKEN.REFRESH_ID)
+                        .where(SYS_REFRESH_TOKEN.EXPIRES_AT.lt(java.time.Instant.now()))
+                        .or(SYS_REFRESH_TOKEN.USED.eq(1))
+                        .limit(batchSize));
+        if (stale == null || stale.isEmpty()) {
+            return 0;
+        }
+        List<String> ids = stale.stream().map(SysRefreshToken::getRefreshId).toList();
+        return refreshMapper.deleteByQuery(
+                QueryWrapper.create().where(SYS_REFRESH_TOKEN.REFRESH_ID.in(ids)));
+    }
 }
