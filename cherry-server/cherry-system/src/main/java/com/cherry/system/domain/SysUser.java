@@ -5,6 +5,8 @@ import com.mybatisflex.annotation.Table;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.time.Instant;
+
 /**
  * sys_user：后台用户（仅管理员，按租户隔离，§5.2）。{@code id} 钉雪花（全局唯一硬不变量 Inv1，
  * 跨租户踢人 {@code WHERE user_id=?} 与反向索引 {@code auth:user_tokens:{userId}} 均依赖，§5.1）。
@@ -33,6 +35,9 @@ public class SysUser extends BaseTenantEntity {
 
     /** BCrypt 哈希；__system__ 账号 null */
     private String password;
+
+    /** 密码最后修改时间（UTC，过期判据，§6.3；V6 回填存量= create_time） */
+    private Instant passwordChangedAt;
 
     /** 0正常 1停用 */
     private Integer status;

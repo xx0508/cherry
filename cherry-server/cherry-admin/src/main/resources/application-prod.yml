@@ -94,6 +94,9 @@ cherry:
   security:
     access-token-ttl: 2h
     refresh-token-ttl: 7d
+    # §6.3 refresh cookie：prod 须 Secure（HTTPS 终止 TLS 后）；dev 默认 false（HTTP）。env 可覆盖。
+    refresh-cookie:
+      secure: ${CHERRY_REFRESH_COOKIE_SECURE:true}
     # §3.3/§6.4 app_secret AES-GCM 密钥：prod 必填（无 dev 全零占位兜底），真实密钥经 APP_SECRET_AES_KEY_V1 env。
     app-secret-aes-keys:
       "1": ${APP_SECRET_AES_KEY_V1}

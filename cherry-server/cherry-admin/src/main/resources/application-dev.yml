@@ -40,6 +40,8 @@ cherry:
   security:
     access-token-ttl: 2h
     refresh-token-ttl: 7d
+    # §6.3 refresh cookie：dev HTTP 故 secure=false（默认）；prod 须 env 置 true（见 application-prod.yml）。
+    # §6.3 密码策略默认值见 CherrySecurityProperties.Password（minLength=8/maxLength=64/historyCount=5/expire=90d/warn=7d）。
     # §3.3/§6.4/§10.2 app_secret at-rest AES-GCM 密钥（Map<版本,base64-32byte>；轮换/多版本共存）。
     # dev 占位全零（显式非密钥），真实密钥经 APP_SECRET_AES_KEY_V1 env 提供（零硬编码、同 DB_PASSWORD 口径）。
     app-secret-aes-keys:

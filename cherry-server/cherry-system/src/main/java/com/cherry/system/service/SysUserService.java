@@ -26,6 +26,7 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -75,11 +76,12 @@ public class SysUserService implements LoginUserLoadPort {
     private final CherrySecurityProperties properties;
     private final PasswordEncoder passwordEncoder;
     private final UserSessionPort userSessionPort;
+    private final PasswordPolicyService passwordPolicyService;
 
     public SysUserService(SysUserMapper userMapper, SysRoleService roleService, SysMenuService menuService,
                           SysDeptService deptService, SysRoleDeptMapper roleDeptMapper, SysUserRoleMapper userRoleMapper,
                           CherrySecurityProperties properties, PasswordEncoder passwordEncoder,
-                          @Lazy UserSessionPort userSessionPort) {
+                          @Lazy UserSessionPort userSessionPort, PasswordPolicyService passwordPolicyService) {
         this.userMapper = userMapper;
         this.roleService = roleService;
         this.menuService = menuService;
@@ -89,6 +91,7 @@ public class SysUserService implements LoginUserLoadPort {
         this.properties = properties;
         this.passwordEncoder = passwordEncoder;
         this.userSessionPort = userSessionPort;
+        this.passwordPolicyService = passwordPolicyService;
     }
 
     // ---------------- LoginUserLoadPort ----------------
@@ -223,7 +226,9 @@ public class SysUserService implements LoginUserLoadPort {
         if (rawPassword == null || rawPassword.isBlank()) {
             throw new BusinessException(ResultCode.BAD_REQUEST, "error.password-required");
         }
+        passwordPolicyService.validateStrength(rawPassword);
         user.setPassword(passwordEncoder.encode(rawPassword));
+        user.setPasswordChangedAt(Instant.now());
         if (user.getStatus() == null) user.setStatus(0);
         userMapper.insert(user);
         if (roleIds != null && !roleIds.isEmpty()) {
@@ -284,10 +289,47 @@ public class SysUserService implements LoginUserLoadPort {
         if (user == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.user");
         }
+        passwordPolicyService.validateStrength(rawPassword);
+        passwordPolicyService.ensureNotReused(userId, rawPassword);
+        String oldHash = user.getPassword();
         user.setPassword(passwordEncoder.encode(rawPassword));
+        user.setPasswordChangedAt(Instant.now());
         if (userMapper.update(user) == 0) {
             throw new BusinessException(ResultCode.OPTIMISTIC_LOCK_CONFLICT, "error.optimistic-lock");
         }
+        passwordPolicyService.archiveOldPassword(userId, oldHash);
+        userSessionPort.kickUser(userId);   // 改密强制重登（§6.3）
+    }
+
+    /**
+     * 用户自助改密（§6.3 安全加固）。校验旧密码 -> 强度+历史策略 -> 更新 + 归档旧哈希 -> 强制重登 kick。
+     * 改密即踢全部会话（{@code kickUser} 唯一 kick 入口，§4.2），前端须重登。
+     *
+     * @param userId       操作者（当前登录用户 id）
+     * @param oldPassword  旧密码明文
+     * @param newPassword  新密码明文
+     */
+    public void changePassword(Long userId, String oldPassword, String newPassword) {
+        if (oldPassword == null || oldPassword.isBlank() || newPassword == null || newPassword.isBlank()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.password-required");
+        }
+        guardNotSystemUser(userId);
+        SysUser user = loadById(userId);
+        if (user == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "error.not-found.entity", "entity.user");
+        }
+        if (user.getPassword() == null || !passwordEncoder.matches(oldPassword, user.getPassword())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST, "error.password-mismatch");
+        }
+        passwordPolicyService.validateStrength(newPassword);
+        passwordPolicyService.ensureNotReused(userId, newPassword);
+        String oldHash = user.getPassword();
+        user.setPassword(passwordEncoder.encode(newPassword));
+        user.setPasswordChangedAt(Instant.now());
+        if (userMapper.update(user) == 0) {
+            throw new BusinessException(ResultCode.OPTIMISTIC_LOCK_CONFLICT, "error.optimistic-lock");
+        }
+        passwordPolicyService.archiveOldPassword(userId, oldHash);
         userSessionPort.kickUser(userId);   // 改密强制重登（§6.3）
     }
 

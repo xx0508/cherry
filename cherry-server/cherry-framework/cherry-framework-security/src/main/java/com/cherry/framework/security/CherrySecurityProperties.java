@@ -66,6 +66,12 @@ public class CherrySecurityProperties {
     /** 限流配额（§4.3/§6.3，P2b-2） */
     private RateLimit rateLimit = new RateLimit();
 
+    /** 密码策略（§6.3 安全加固：强度/历史/过期） */
+    private Password password = new Password();
+
+    /** refresh cookie 配置（§6.3：secure 经 env 驱动 dev false/prod true） */
+    private RefreshCookie refreshCookie = new RefreshCookie();
+
     /**
      * 开放接口 app_secret at-rest AES 密钥（§3.3/§6.4/§10.2 seam）。
      *
@@ -125,5 +131,44 @@ public class CherrySecurityProperties {
             this.refillTokens = refillTokens;
             this.refillPeriod = refillPeriod;
         }
+    }
+
+    /**
+     * 密码策略（§6.3 安全加固）。强度校验 + 密码历史（禁最近 N 个旧哈希，存 sys_user_password，§5）+ 过期提醒。
+     * 阈值均可 env 调；默认口径面向后台管理员（非公网自助注册）。
+     */
+    @Getter
+    @Setter
+    public static class Password {
+        /** 最小长度（§6.3 强度校验；默认 8） */
+        private int minLength = 8;
+        /** 最大长度（防 DoS：BCrypt 截断 72B，过长无益且浪费，默认 64） */
+        private int maxLength = 64;
+        /** 须含字母（默认 true） */
+        private boolean requireLetter = true;
+        /** 须含数字（默认 true） */
+        private boolean requireDigit = true;
+        /** 须含特殊字符（默认 false；后台管理员可选强策略） */
+        private boolean requireSpecial = false;
+        /** 密码历史条数：禁用最近 N 个旧哈希（§6.3；默认 5；<=0 关闭） */
+        private int historyCount = 5;
+        /** 密码过期阈值（§6.3 过期提醒；默认 90d；<=0 关闭） */
+        private Duration expireThreshold = Duration.ofDays(90);
+        /** 过期前提醒窗口（登录成功携 X-Password-Expiring 头；默认 7d） */
+        private Duration expireWarnThreshold = Duration.ofDays(7);
+    }
+
+    /** refresh cookie 配置（§6.3：httpOnly+SameSite 固定，secure/maxAge 经 env 驱动）。 */
+    @Getter
+    @Setter
+    public static class RefreshCookie {
+        /** Secure 标志（§6.3：dev HTTP false；prod 须 env 置 true，与 §6.3 "均 httpOnly+Secure+SameSite" 一致） */
+        private boolean secure = false;
+        /** SameSite（默认 Strict，防 CSRF，§6.3） */
+        private String sameSite = "Strict";
+        /** cookie 路径（默认 /auth，限缩至刷新端点域） */
+        private String path = "/auth";
+        /** maxAge（默认 7d，对齐 refreshTokenTtl，§4.2） */
+        private Duration maxAge = Duration.ofDays(7);
     }
 }

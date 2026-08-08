@@ -16,6 +16,7 @@ import com.cherry.system.domain.SysTenant;
 import com.cherry.system.domain.SysUser;
 import com.cherry.system.domain.vo.RouterVo;
 import com.cherry.system.domain.vo.UserInfoVo;
+import com.cherry.system.service.PasswordPolicyService;
 import com.cherry.system.service.SysMenuService;
 import com.cherry.system.service.SysTenantService;
 import com.cherry.system.service.SysUserService;
@@ -63,6 +64,8 @@ public class AuthController {
     public static final String REFRESH_COOKIE = "cherry_refresh";
     /** captcha 升级响应头：缺失 captcha 时置 true，客户端据此拉 /auth/captcha（§6.3） */
     public static final String CAPTCHA_REQUIRED_HEADER = "X-Captcha-Required";
+    /** 密码过期提醒头（登录成功且密码临近过期时置 true，前端可提示改密，§6.3） */
+    public static final String PASSWORD_EXPIRING_HEADER = "X-Password-Expiring";
 
     /** 默认租户编码（单租户部署恒为 'default' = V1__init 种子租户 id=1，§5.3） */
     private static final String DEFAULT_TENANT_CODE = "default";
@@ -77,6 +80,7 @@ public class AuthController {
     private final CaptchaService captchaService;
     private final LoginAttemptService loginAttemptService;
     private final PasswordEncoder passwordEncoder;
+    private final PasswordPolicyService passwordPolicyService;
 
     /** 等时化 dummy BCrypt 哈希（cost=10 与生产一致，用户不存在时跑等长比对，§6.3） */
     private final String dummyHash;
@@ -85,7 +89,7 @@ public class AuthController {
                           UserSessionPort userSessionPort, CurrentUserProvider currentUserProvider,
                           DomainEventPublisher eventPublisher, CherrySecurityProperties properties,
                           CaptchaService captchaService, LoginAttemptService loginAttemptService,
-                          PasswordEncoder passwordEncoder) {
+                          PasswordEncoder passwordEncoder, PasswordPolicyService passwordPolicyService) {
         this.tenantService = tenantService;
         this.userService = userService;
         this.menuService = menuService;
@@ -96,6 +100,7 @@ public class AuthController {
         this.captchaService = captchaService;
         this.loginAttemptService = loginAttemptService;
         this.passwordEncoder = passwordEncoder;
+        this.passwordPolicyService = passwordPolicyService;
         this.dummyHash = passwordEncoder.encode("dummy-never-match");
     }
 
@@ -167,9 +172,12 @@ public class AuthController {
             return ResponseEntity.status(409).build();   // REJECT_NEW 策略 -> 409（§6.2）
         }
         recordLogininfor(tenantId, user.getId(), username, 0, "登录成功");
-        return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, refreshCookie(pair.refreshToken()).toString())
-                .body(new LoginResponse(pair.accessToken(), pair.expiresAt()));
+        ResponseEntity.BodyBuilder builder = ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, refreshCookie(pair.refreshToken()).toString());
+        if (passwordPolicyService.isExpiringSoon(user.getPasswordChangedAt())) {
+            builder.header(PASSWORD_EXPIRING_HEADER, "true");   // §6.3 密码过期提醒（前端可据头提示改密）
+        }
+        return builder.body(new LoginResponse(pair.accessToken(), pair.expiresAt()));
     }
 
     // ---------------- refresh ----------------
@@ -197,7 +205,9 @@ public class AuthController {
         }
         recordLogininfor(uc != null ? uc.tenantId() : null, uc != null ? uc.userId() : null,
                 uc != null ? uc.username() : null, 0, "退出成功");
-        return ResponseEntity.ok().build();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, expiredRefreshCookie().toString())   // Clear refresh cookie（Max-Age=0，§6.3）
+                .build();
     }
 
     // ---------------- userInfo / getRouters ----------------
@@ -234,12 +244,25 @@ public class AuthController {
     }
 
     private ResponseCookie refreshCookie(String refreshId) {
+        CherrySecurityProperties.RefreshCookie rc = properties.getRefreshCookie();
         return ResponseCookie.from(REFRESH_COOKIE, refreshId)
                 .httpOnly(true)
-                .secure(false)            // dev HTTP；prod secure(true) + SameSite=Strict 防 CSRF（§6.3）
-                .path("/auth")
-                .sameSite("Strict")
-                .maxAge(Duration.ofDays(7))
+                .secure(rc.isSecure())            // §6.3：dev false（env）、prod env 置 cherry.security.refresh-cookie.secure=true
+                .path(rc.getPath())
+                .sameSite(rc.getSameSite())
+                .maxAge(rc.getMaxAge())
+                .build();
+    }
+
+    /** logout 清 refresh cookie（Max-Age=0，§6.3）；secure/sameSite/path 对齐 refreshCookie 致浏览器精确清除 */
+    private ResponseCookie expiredRefreshCookie() {
+        CherrySecurityProperties.RefreshCookie rc = properties.getRefreshCookie();
+        return ResponseCookie.from(REFRESH_COOKIE, "")
+                .httpOnly(true)
+                .secure(rc.isSecure())
+                .path(rc.getPath())
+                .sameSite(rc.getSameSite())
+                .maxAge(Duration.ZERO)
                 .build();
     }
 

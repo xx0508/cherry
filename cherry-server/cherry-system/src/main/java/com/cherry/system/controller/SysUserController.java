@@ -5,6 +5,8 @@ import com.cherry.common.core.PageResult;
 import com.cherry.common.core.Result;
 import com.cherry.common.core.ResultCode;
 import com.cherry.common.exception.BusinessException;
+import com.cherry.framework.api.CurrentUserProvider;
+import com.cherry.framework.api.UserContext;
 import com.cherry.framework.log.BusinessType;
 import com.cherry.framework.log.Log;
 import com.cherry.system.domain.SysUser;
@@ -41,9 +43,11 @@ import java.util.List;
 public class SysUserController {
 
     private final SysUserService userService;
+    private final CurrentUserProvider currentUserProvider;
 
-    public SysUserController(SysUserService userService) {
+    public SysUserController(SysUserService userService, CurrentUserProvider currentUserProvider) {
         this.userService = userService;
+        this.currentUserProvider = currentUserProvider;
     }
 
     // ---------------- 请求体（内聚于控制器，与 AuthController.LoginRequest 同口径） ----------------
@@ -58,6 +62,9 @@ public class SysUserController {
     public record StatusBody(Long userId, Integer status) {}
 
     public record AuthRoleBody(Long userId, List<Long> roleIds) {}
+
+    /** 自助改密体（§6.3：旧密码 + 新密码） */
+    public record UpdatePwdBody(String oldPassword, String newPassword) {}
 
     // ---------------- CRUD ----------------
 
@@ -128,6 +135,20 @@ public class SysUserController {
     @PreAuthorize("@pms.hasPermission('system:user:resetPwd')")
     public Result<Void> resetPwd(@RequestBody ResetPwdBody body) {
         userService.resetPwd(body.userId(), body.password());
+        return Result.ok();
+    }
+
+    /**
+     * 用户自助改密（§6.3 安全加固）。校验旧密码 + 强度/历史策略 + 改密强制重登 kick。
+     * 认证即可调用（TokenAuthFilter 守护 /system/**）、无功能权限码（操作自身账号非管理权限）。
+     */
+    @PutMapping("/profile/updatePwd")
+    public Result<Void> updatePwd(@RequestBody UpdatePwdBody body) {
+        UserContext uc = currentUserProvider.current();
+        if (uc == null) {
+            throw new BusinessException(ResultCode.UNAUTHORIZED, "error.unauthorized");
+        }
+        userService.changePassword(uc.userId(), body.oldPassword(), body.newPassword());
         return Result.ok();
     }
 
