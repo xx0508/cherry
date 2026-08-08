@@ -1,7 +1,8 @@
 # dev profile：本机 MySQL（user 起库；createDatabaseIfNotExist 自动建 cherry 库）
+# DB_HOST/DB_PORT 经 env 可覆盖（CI 经 GHA service container 注入 127.0.0.1 跑 flow + 覆盖率门禁，§11/§13）
 spring:
   datasource:
-    url: jdbc:mysql://192.168.100.109:3306/cherry?serverTimezone=UTC&useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true
+    url: jdbc:mysql://${DB_HOST:192.168.100.109}:${DB_PORT:3306}/cherry?serverTimezone=UTC&useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true
     username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD:root}
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -64,6 +65,10 @@ cherry:
     # RSA 密钥缺省空（enabled=false 不装配、不需）；启用时经 env 注入（§10.2）
     rsa-public-key: ${CHERRY_CRYPTO_RSA_PUBLIC_KEY:}
     rsa-private-key: ${CHERRY_CRYPTO_RSA_PRIVATE_KEY:}
+  # §10/§15 安全响应头（SecurityHeaderFilter）：CSP dev 宽松（swagger-ui 需 unsafe-inline/eval + img data:）。
+  # HSTS dev 不配（HTTP，避 HSTS 缓存困扰开发）。CORS dev 默认 *（cherry.web.cors.allowed-origins 缺省 *，本地便利）。
+  security-headers:
+    content-security-policy: "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'"
 
 logging:
   level:

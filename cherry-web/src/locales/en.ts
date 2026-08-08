@@ -37,5 +37,19 @@ export default {
     422: 'Business rule violation',
     429: 'Too many requests, please retry later',
     500: 'Internal server error'
+  },
+  // §10.5 field-level validation i18n: backend FieldErrorInfo.code is Spring FieldError.getCode()
+  // (e.g. NotBlank.userDto.userName, with field-name prefix). Frontend looks up full code, then prefix fallback (e.g. NotBlank).
+  validation: {
+    NotBlank: 'must not be blank',
+    NotNull: 'must not be null',
+    NotEmpty: 'must not be empty',
+    Size: 'size must be valid',
+    Length: 'length must be valid',
+    Email: 'must be a valid email address',
+    Pattern: 'format is invalid',
+    Min: 'must not be less than the minimum',
+    Max: 'must not be greater than the maximum',
+    Range: 'must be within the valid range'
   }
 }

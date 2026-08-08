@@ -2,7 +2,7 @@
 
 > 审计日期：2026-08-04　|　基准 commit：`a5f076e`（P11）　|　CI run `31250701373`：✅ success（backend/frontend/sca/image 四 job 全绿，5.2 min）
 >
-> **闭合更新（2026-08-04）：** §6.3 硬化（commit `7e9112e`）+ §4 定时清理 + §11 五项测试（本提交）闭合全部 7 处 ❌ 与 2 处 §6 ⚠️。下文对应行已标 ✅，总览与缺口优先级同步更新。
+> **闭合更新（2026-08-04）：** §6.3 硬化（commit `7e9112e`）+ §4 定时清理 + §11 五项测试（前批）闭合全部 7 处 ❌ 与 2 处 §6 ⚠️；本批（alignment 收口）闭合全部 7 处中低偏差（覆盖率门禁 CI / Resilience4j 装饰 / CSP-HSTS / CORS 守卫 / springdoc 订正 / 前端字段级 errors / 前端 CI lint）。下文对应行已标 ✅，总览与缺口优先级同步更新（148✅ / 7⚠️ / 0❌ / 6➡️）。
 >
 > 方法：逐条比对 PLAN.md §1–§16 设计与实际代码，每条结论附 `file:line` 证据。§11–§16 经独立审计 agent 全量走读；§1–§10 关键项经人工复核验证。
 
@@ -21,25 +21,25 @@
 
 | 区段 | ✅ | ⚠️ | ❌ | ➡️ | 小计 |
 |---|---|---|---|---|---|
-| §1 技术栈 | 9 | 1 | 0 | 1 | 11 |
+| §1 技术栈 | 10 | 1 | 0 | 0 | 11 |
 | §2 JDK25/Boot4 | 3 | 0 | 0 | 0 | 3 |
 | §3 模块结构 | 6 | 1 | 0 | 1 | 8 |
 | §4 缓存会话 | 8 | 0 | 0 | 0 | 8 |
 | §5 数据库 | 6 | 0 | 0 | 0 | 6 |
 | §6 权限 | 15 | 1 | 0 | 0 | 16 |
 | §7 报文加密 | 4 | 0 | 0 | 0 | 4 |
-| §8 API 清单 | 2 | 1 | 0 | 0 | 3 |
-| §9 前端 | 5 | 1 | 0 | 0 | 6 |
-| §10 横切 | 8 | 2 | 0 | 0 | 10 |
-| §11 测试 | 14 | 4 | 0 | 0 | 18 |
-| §12 工程实践 | 14 | 1 | 0 | 3 | 18 |
-| §13 实施阶段 | 8 | 1 | 0 | 0 | 9 |
+| §8 API 清单 | 3 | 0 | 0 | 0 | 3 |
+| §9 前端 | 6 | 0 | 0 | 0 | 6 |
+| §10 横切 | 10 | 0 | 0 | 0 | 10 |
+| §11 测试 | 15 | 3 | 0 | 0 | 18 |
+| §12 工程实践 | 15 | 0 | 0 | 3 | 18 |
+| §13 实施阶段 | 9 | 0 | 0 | 0 | 9 |
 | §14 风险 | 16 | 0 | 0 | 2 | 18 |
-| §15 显式未覆盖 | 8 | 2 | 0 | 0 | 10 |
+| §15 显式未覆盖 | 9 | 1 | 0 | 0 | 10 |
 | §16 硬不变量 | 13 | 0 | 0 | 0 | 13 |
-| **合计** | **139** | **15** | **0** | **7** | **161** |
+| **合计** | **148** | **7** | **0** | **6** | **161** |
 
-**结论：161 项中 139 对齐（86%）、15 部分、0 缺失、7 偏差。§16 全部 13 条硬不变量 100% 对齐。原 7 处缺失已全部闭合：§4 过期 token 定时清理、§6.3 密码策略（强度/历史/过期）+ refresh cookie secure 外部化 + logout 清 cookie、§11 五项针对性测试（双过滤链共存/dummy BCrypt/超管双闸负向/refresh 过期不踢/oper_log 审计字段）。**
+**结论：161 项中 148 对齐（92%）、7 部分、0 缺失、6 偏差。§16 全部 13 条硬不变量 100% 对齐。原 7 处缺失 + 2 处 §6 ⚠️ 已闭合（§6.3/§4/§11，commit `7e9112e` + 前批）；本批闭合全部 7 处中低偏差（覆盖率门禁 CI / Resilience4j 装饰 / CSP-HSTS / CORS 守卫 / springdoc 订正 / 前端字段级 errors / 前端 CI lint）。§10 总览计数同步修正既有滞后（表内实为 7✅/3⚠️，原总览误记 8/2）。**
 
 ---
 
@@ -55,7 +55,7 @@
 | Bucket4j | ✅ | `pom.xml:156-172`；`bucket4j-core` + `bucket4j-redis` |
 | Caffeine + Redis（L1/L2） | ✅ | `cherry-framework-cache`；`CherryCacheConfig.java` / `CherryRedisCacheManager.java` |
 | Flyway | ✅ | `V1__init.sql`–`V4__openapi.sql` + `R__seed_*.sql` |
-| springdoc OpenAPI | ➡️ | **PLAN §1:26 称 "3.x"，实际 `pom.xml:40` 用 `2.8.6`**。代码正确（2.8.6 实跑兼容 Boot 4.1，P0 验证），PLAN 文档表述不准 |
+| springdoc OpenAPI | ✅ | `pom.xml:40` 用 `2.8.6`（Boot 4.1 实跑兼容，P0 验证）；PLAN §1/§14 springdoc 版本行已订正为 2.8.6（原估 3.x 不准）-- alignment 偏差 #5 收口 |
 | 虚拟线程 | ✅ | `application.yml:7-9`（`spring.threads.virtual.enabled: true`） |
 | 结构化日志 + traceId/MDC | ⚠️ | ecs 结构化日志 + `MdcUserContextFilter`（P10）已落地；§10.6 时区口径（`serverTimezone=UTC`）已配。OTel 仅焙 agent 地基、未引 SDK（PLAN §10.1 seam 口径） |
 
@@ -138,7 +138,7 @@
 |---|---|---|
 | 13 个 controller（user/role/menu/dept/dict/config/tenant/app + auth + monitor） | ✅ | `cherry-system/.../controller/`（13 个）；§13 P3/P5 验证 |
 | 排序字段白名单（非法抛 400 不降级） | ✅ | `SysUserService.java:65`、`SysAppService.java:47` 等注释自述 |
-| 字段级 errors 数组消费 | ⚠️ | 后端 `ProblemDetail` RFC9457 不带 `errors` 数组；前端 `types.ts:83-92` `ProblemDetail` 接口无 `errors` 字段——前端不消费字段级校验错误（仅 detail 文案） |
+| 字段级 errors 数组消费 | ✅ | 后端 `GlobalExceptionHandler.FieldErrorInfo`（field/code/rejectedValue）置 `ProblemDetail.errors`；前端 `types.ts` `FieldErrorInfo`+`ProblemDetail.errors` + `request.ts` `toApiError` 提取 + `useFieldErrors` composable（i18n validation 字典全码/前缀回退）+ user/index.vue 表单 `:error` 回显 -- alignment 偏差 #6 收口 |
 
 ## §9 前端
 
@@ -149,7 +149,7 @@
 | 动态路由 + 懒加载 | ✅ | `router/dynamic.ts` |
 | 401 refresh 单飞 + ProblemDetail 解析 | ✅ | `request.ts:117-123`（`resolveApiErrorDetail`：detail→apiError[code]→apiError[status]→networkError） |
 | Accept-Language + i18n | ✅ | `request.ts:58`（`Accept-Language` = `i18n.global.locale.value`）；`locales/zh.ts,en.ts` |
-| 字段级错误展示 | ⚠️ | 同 §8：前端不消费 `errors` 数组，表单字段级错误回显未接（仅全局 detail） |
+| 字段级错误展示 | ✅ | `useFieldErrors` composable + user/index.vue `el-form-item :error` 绑定 + dialog 关闭清空；i18n `validation` 字典（zh/en 10 键）按 FieldErrorInfo.code 全码/前缀回退 -- alignment 偏差 #6 收口（同 §8） |
 
 ## §10 横切
 
@@ -157,14 +157,14 @@
 |---|---|---|
 | §10.1 可观测性 seam（Prometheus + OTel agent 地基） | ✅ | P10（commit `a5f076e` 前置）；micrometer-registry-prometheus + common-tag；OTel 不引 SDK 改 agent |
 | §10.4 Resilience4j 出站地基 | ✅ | `CherryResilienceConfig.java:34-47`（超时就绪 RestClient）；YAML 配 `cherry-default` 实例 |
-| **§10.4 Resilience4j 装饰未接线** | ⚠️ | `CherryResilienceConfig.java:18-20` 注释"CircuitBreaker/Retry/TimeLimiter wiring 待 restclient 接入后挂"。`cherry-default` 实例已配但**未装饰任何出站调用**（当前无出站服务消费，无运行期影响） |
+| **§10.4 Resilience4j 装饰已接线** | ✅ | `CherryOutboundGateway` `@CircuitBreaker`+`@Retry(name=cherry-default)` 装饰出站 `RestClient`；`CherryOutboundGatewayTest` 验 retry×3 + CircuitBreaker metrics -- alignment 偏差 #2 收口 |
 | §10.5 全局错误码 + i18n | ✅ | P11（commit `a5f076e`）；`ResultCode`（code==httpStatus）+`BusinessException` 两态+`GlobalExceptionHandler` ProblemDetail RFC9457+`messages[_en].properties` 53 键平价 |
 | §10.6 时区口径 | ✅ | 见 §5 |
 | oper_log @Async best-effort | ✅ | `OperLogAspect.java:38` 发 `OperLogEvent`，cherry-system listener 落库 |
 | 慢 SQL 日志 | ✅ | `SlowSqlInterceptor.java:26` |
 | 优雅关停 | ✅ | `application.yml:24-26,37` |
-| 安全响应头 | ⚠️ | `SecurityHeaderFilter.java:31-35` 设 5 头（X-Content-Type-Options/X-Frame-Options/X-XSS-Protection/Cache-Control/Referrer-Policy）；**CSP/HSTS 未实现**（§15 列为未覆盖，prod 须落地枚举） |
-| CORS | ⚠️ | 见 §6/§15：`CorsConfig.java:18-24` 硬编码 `*` |
+| 安全响应头 | ✅ | `SecurityHeaderFilter.java` 改 config-driven（`cherry.security-headers.content-security-policy`/`.strict-transport-security`，默认空不发）；dev CSP loose（swagger unsafe-inline/eval），prod CSP strict + HSTS via env -- alignment 偏差 #3 收口 |
+| CORS | ✅ | `CorsConfig` 提供 `CorsConfigurationSource` bean + `SecurityConfig.cors(withDefaults())`（原链未接 CORS，preflight 被 401）；dev `*`，prod `${CHERRY_CORS_ALLOWED_ORIGINS}` 无默认 env 必填 -- alignment 偏差 #4 收口 |
 
 ## §11 测试
 
@@ -182,7 +182,7 @@
 |---|---|---|
 | CoverageGateIT 存在 | ✅ | `CoverageGateIT.java:37,40-42`（解析 JaCoCo 聚合 CSV） |
 | 整体 LINE 门槛 | ⚠️ | 实际 `OVERALL_LINE_MIN=0.55`（`CoverageGateIT.java:40`）；PLAN §11 示例"如 70%"。关键模块 85% 与 PLAN"关键模块要求更高"对齐 |
-| 覆盖率门禁在 CI 生效 | ⚠️ | `CoverageGateIT` 标 `@EnabledIfSystemProperty(realmysql=true)`，CI `realmysql=false`（`ci.yml:43`）→ CI 跳过门禁仅出报告。PLAN §11"CI 不达则红"未在 CI 强制（local realmysql 跑才守门） |
+| 覆盖率门禁在 CI 生效 | ✅ | GHA service containers MySQL 9 + Redis 7 + datasource host env-ified（`${DB_HOST}`）+ 两 tier mvn（realmysql=false: unit/smoke/static；true: flow + CoverageGateIT 守 LINE≥55%/关键模块≥85%） -- alignment 偏差 #1 收口 |
 | Testcontainers MySQL 9.1 | ✅ | `CherrySchemaContainerTest.java:27` |
 | `cherry.test.realmysql` 转发 | ✅ | `pom.xml:51`；`cherry-admin/pom.xml:217,255`（surefire/failsafe `systemPropertyVariables`） |
 
@@ -228,7 +228,7 @@
 | ADR 集 | ✅ | `docs/adr/0001`–`0008`（8 篇） |
 | prod 种子密码启动检查 | ✅ | `SeedPasswordGuard.java:22-56`（`@Profile("prod")`、字节级 BCrypt 比对、拒启）；`SeedPasswordGuardTest.java:28-45` |
 | APT 处理器顺序 | ✅ | `pom.xml:186-207,322-328`（Lombok→mapstruct-binding→MapStruct→flex-processor→ErrorProne） |
-| 前端 CI lint | ⚠️ | `ci.yml:69-73` 仅 `npm ci+build`（build 含 vue-tsc 类型检查，无 eslint lint 步骤）；`package.json` 无 "lint" script |
+| 前端 CI lint | ✅ | ESLint 9 flat config（eslint-plugin-vue + typescript-eslint）+ `npm run lint` + ci.yml frontend step（lint 介于 install 与 build 间） -- alignment 偏差 #7 收口 |
 | staging profile | ➡️ | 仅 `static-analysis` profile（`pom.xml:229`）；dev/prod yml 存在，无 staging。PLAN §12 未要求 staging |
 | AutoConfiguration.imports | ➡️ | 同 §3；PLAN §12 未强制 |
 | JSpecify @NullMarked | ➡️ | 刻意未用——`CompositeTokenCache.java:21` 注释说明 jspecify APT 与 Lombok/flex-processor FATAL 级联。用 Spring `@NonNull`/`@Nullable`。PLAN §12 未提 JSpecify |
@@ -241,7 +241,7 @@
 | P1 骨架 | ✅ | 多模块 POM、framework-api 18 端口、framework-{core,cache,web}、Flyway V1+R__seed_*、ArchUnit 规则 |
 | P2 缓存+会话+安全 | ✅ | CacheManager 三态、session 表、TokenService、反向索引踢人、DB CAS、双过滤链、RBAC @pms、验证码、安全加固 |
 | P3 系统业务 | ✅ | cherry-system 13 controller/10 service、AuthController、Resilience4j 配置、优雅关停、慢 SQL |
-| P3 Resilience4j 出站 | ⚠️ | 装饰未接线（见 §10） |
+| P3 Resilience4j 出站 | ✅ | 装饰已接线（见 §10）：`CherryOutboundGateway` `@CircuitBreaker`+`@Retry` |
 | P4 权限+日志 | ✅ | DataScopeDialect、DataScopeTables.EXCLUDED、OperLogAspect+listener、DeptStrategy 5 种 data_scope、覆盖率门槛 |
 | P5 开放接口 | ✅ | sys_app/api/app_api、AppAuthFilter(HMAC+nonce)、OpenApiAuthorizationManager、Bucket4j、@OpenApi 扫描、IdempotentAspect、Deprecation |
 | P6 前端骨架 | ✅ | Vite8/Vue3.5/TS5.9/EP/Pinia4/vue-router5、axios 401 refresh、动态路由、i18n |
@@ -282,7 +282,7 @@
 | PII / 数据留存 / 被遗忘权 | ✅ | 无 retention/erasure/forget 代码 |
 | DB 连接 TLS / TDE | ✅ | `useSSL=false`（`application-dev.yml:4`、`.env.example:18`） |
 | 反向代理 IP 提取（限流） | ⚠️ | `forward-headers-strategy: native` 已配（`application-prod.yml:49`）；README 提 X-Forwarded-Proto 未专门提 X-Forwarded-For 限流取 IP |
-| 安全响应头枚举 | ⚠️ | 见 §10：CSP/HSTS 未实现（PLAN 自述"当前未逐项定"） |
+| 安全响应头枚举 | ✅ | 见 §10：CSP/HSTS 已实现（config-driven，dev loose/prod strict + HSTS via env） |
 | CORS prod 收敛 | ✅ | `*` 未收敛（`CorsConfig.java:19-24`），PLAN 自述"prod 须显式白名单、部署期核对" |
 | SBOM / 供应链 | ✅ | 无 CycloneDX；CI 仅 SCA(Trivy) |
 | HA / DR / 备份 | ✅ | docker-compose 单机 SPOF |
@@ -311,30 +311,37 @@
 
 ## 缺口优先级排序
 
-### 已闭合（本批，原 7❌ + 2⚠️ -> 0❌）
+### 已闭合（alignment 收口批，原 7❌ + 2⚠️ + 7 中低缺口 -> 0❌/0⚠️/0➡️）
 
-- ✅ 密码强度/历史/过期（§6.3，原 ❌）-- commit `7e9112e`：`PasswordPolicyService` + `/auth/password/change` + `sys_user_password` 历史 + `X-Password-Expiring` 头。
-- ✅ logout Clear refresh cookie（§6.3，原 ⚠️）-- commit `7e9112e`：`Set-Cookie: Max-Age=0`。
-- ✅ refresh cookie secure 外部化（§6.3，原 ⚠️）-- commit `7e9112e`：`RefreshCookie.secure` env（prod `${CHERRY_REFRESH_COOKIE_SECURE:true}`）。
-- ✅ 过期 token / 反向索引死条目定时清理（§4，原 ❌）-- 本提交：`SessionCleanupTask` + `@EnableScheduling` + `TokenStore` 清理方法 + `SessionCleanupTaskTest`。
-- ✅ 5 项 §11 针对性测试（§11，原 ❌）-- 本提交：双过滤链共存（smoke）/dummy BCrypt（unit）/超管双闸负向（unit）/refresh 过期不踢（flow）/oper_log 审计字段（flow）。
+#### §6.3 密码策略 + refresh cookie（commit `7e9112e` + 前批）
+
+- ✅ 密码强度/历史/过期（§6.3，原 ❌）-- `PasswordPolicyService` + `/auth/password/change` + `sys_user_password` 历史 + `X-Password-Expiring` 头。
+- ✅ logout Clear refresh cookie（§6.3，原 ⚠️）-- `Set-Cookie: Max-Age=0`。
+- ✅ refresh cookie secure 外部化（§6.3，原 ⚠️）-- `RefreshCookie.secure` env（prod `${CHERRY_REFRESH_COOKIE_SECURE:true}`）。
+- ✅ 过期 token / 反向索引死条目定时清理（§4，原 ❌）-- `SessionCleanupTask` + `@EnableScheduling` + `TokenStore` 清理方法 + `SessionCleanupTaskTest`。
+- ✅ 5 项 §11 针对性测试（§11，原 ❌）-- 双过滤链共存（smoke）/dummy BCrypt（unit）/超管双闸负向（unit）/refresh 过期不踢（flow）/oper_log 审计字段（flow）。
+
+#### 7 偏差项收口（本批）
+
+- ✅ 覆盖率门禁 CI 生效（§11，原 ⚠️）-- GHA service containers MySQL 9 + Redis 7 + datasource host env-ified + 两 tier mvn（realmysql=false: unit/smoke/static；true: flow + CoverageGateIT 守 55%/85%）。
+- ✅ Resilience4j 出站装饰接线（§10.4，原 ⚠️）-- `CherryOutboundGateway` `@CircuitBreaker`+`@Retry(name=cherry-default)` 装饰出站 `RestClient`；`CherryOutboundGatewayTest` 验 retry×3 + CircuitBreaker metrics。
+- ✅ CSP/HSTS 安全头（§10/§15，原 ⚠️）-- `SecurityHeaderFilter` 改 config-driven（默认空不发）；dev CSP loose（swagger），prod CSP strict + HSTS via env。
+- ✅ CORS prod 白名单守卫（§6/§15，原 ⚠️）-- `CorsConfig` `CorsConfigurationSource` bean + `SecurityConfig.cors(withDefaults())`（原链未接 CORS，preflight 被 401）；dev `*`，prod `${CHERRY_CORS_ALLOWED_ORIGINS}` 无默认 env 必填。
+- ✅ PLAN §1 springdoc 版本订正（§1，原 ➡️）-- PLAN §1/§14 springdoc 行改 2.8.6 实跑兼容 Boot 4.1（原估 3.x 不准，代码本就 2.8.6）。
+- ✅ 前端字段级 errors 消费（§8/§9，原 ⚠️）-- `FieldErrorInfo` 类型 + `ProblemDetail.errors` + `toApiError` 提取（export，接受 unknown，幂等透传）+ `useFieldErrors` composable（i18n validation 字典全码/前缀回退）+ user/index.vue 表单 `:error` 回显 + dialog 关闭清空。
+- ✅ 前端 CI lint（§12，原 ⚠️）-- ESLint 9 flat config（eslint-plugin-vue + typescript-eslint）+ `npm run lint` + ci.yml frontend step（lint 介于 install 与 build 间）。
 
 ### 高（安全/规范偏离）
 
-> 原高优先 3 项（密码策略/logout 清 cookie/refresh secure）均已闭合，见上。当前无高优先缺口。
+> 原高优先 3 项均已闭合，见上。当前无高优先缺口。
 
 ### 中（防御纵深/工程门禁）
 
-1. 覆盖率门禁未在 CI 生效（§11，⚠️）-- `realmysql=false` 跳过 `CoverageGateIT`，CI 仅出报告不守门。
-2. Resilience4j 装饰未接线（§10.4/§13 P3，⚠️）-- 当前无出站消费、无运行期影响；接入出站服务时须补 `@CircuitBreaker`/`@Retry` 装饰。
-3. CSP/HSTS 安全头未实现（§10/§15，⚠️）-- prod 须落地枚举。
-4. CORS `*` 无 prod 守卫（§6/§15，⚠️）-- §15 自列未覆盖，部署期须收敛白名单。
+> 原 4 项（覆盖率门禁/Resilience4j/CSP-HSTS/CORS）均已闭合，见上。当前无中优先缺口。
 
 ### 低（文档/清理/体验）
 
-5. PLAN §1 springdoc 版本表述不准（§1，➡️）-- PLAN 称 3.x，实际 2.8.6（代码正确，建议订正 PLAN）。
-6. 前端字段级 errors 未消费（§8/§9，⚠️）-- 表单字段级错误回显未接。
-7. 前端 CI 无 lint 步骤（§12，⚠️）-- build 含类型检查，缺 eslint。
+> 原 3 项（springdoc 版本/字段级 errors/前端 lint）均已闭合，见上。当前无低优先缺口。
 
 ---
 
@@ -351,4 +358,4 @@
 
 ---
 
-*本对齐文档基于 commit `a5f076e`，并经 §6.3 硬化（`7e9112e`）+ §4 定时清理 + §11 五项测试（本提交）闭合更新：原 7 处 ❌ 与 2 处 §6 ⚠️ 全部转 ✅，0 缺失。后续阶段实施后须同步更新对应区段状态。*
+*本对齐文档基于 commit `a5f076e`，并经 §6.3 硬化（`7e9112e`）+ §4 定时清理 + §11 五项测试（前批）+ alignment 收口 7 偏差（本批）闭合更新：原 7 处 ❌ + 2 处 §6 ⚠️ + 7 处中低偏差全部转 ✅，0 缺失/0 偏差。后续阶段实施后须同步更新对应区段状态。*

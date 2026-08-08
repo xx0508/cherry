@@ -115,6 +115,15 @@ cherry:
     mode: rsa
     rsa-public-key: ${CHERRY_CRYPTO_RSA_PUBLIC_KEY:}
     rsa-private-key: ${CHERRY_CRYPTO_RSA_PRIVATE_KEY:}
+  # §15 CORS prod 白名单（必填守卫）：env 未配 CHERRY_CORS_ALLOWED_ORIGINS 则占位解析失败 -> 拒启（非 *）。
+  web:
+    cors:
+      allowed-origins: ${CHERRY_CORS_ALLOWED_ORIGINS}
+  # §10/§15 安全响应头（SecurityHeaderFilter）：CSP prod 严（swagger 关、前端 HTML 由 nginx 托管另配 CSP）；
+  # HSTS prod 生效（nginx 终止 HTTPS 后此应用层头补充，max-age 1 年 + 子域）。env 可覆盖。
+  security-headers:
+    content-security-policy: ${CHERRY_SECURITY_CSP:frame-ancestors 'none'; default-src 'self'; object-src 'none'; base-uri 'self'}
+    strict-transport-security: ${CHERRY_HSTS:max-age=31536000; includeSubDomains}
 
 # §10.4 Resilience4j（同 dev 口径；prod 可按负载调参）
 resilience4j:

@@ -23,7 +23,7 @@
 | MapStruct | 1.6.x | **P0 验证 JDK 25**；实体↔DTO 编译期映射 |
 | Lombok | 最新 1.18.x | **P0 验证 JDK 25 支持**（Lombok 与 JDK 强绑定，每版 JDK 常需新版 Lombok，勿假设版本号，以实跑为准） |
 | Flyway | Boot 自带 | baseline + 约定见 §5 |
-| springdoc-openapi | 3.x | **P0 验证 Boot 4**；Boot 4 对应 3.x（2.x 是 Boot 3 的，不混用） |
+| springdoc-openapi | 2.8.6 | **Boot 4.1 实跑兼容**（`springdoc-openapi-starter-webmvc-ui` 2.8.6，P0 验证）；原估 "3.x" 系 Boot 4 专用版预估，3.x 稳定版发布前 2.8.6 实跑通过（2.x 并非仅 Boot 3，2.8.6 兼容 Boot 4.1） |
 | spring-boot-starter-validation | Boot 自带 | **显式加**（Boot 3+ `starter-web` 不再传递 validation，§8 `@Valid` 依赖之） |
 | ShedLock | 5.x | **多实例可选**（§4.2 过期清理 leader 选举协调；单实例 docker-compose 不需要） |
 | Resilience4j | 2.x | **P0 验证 Boot 4**；出站调用超时/熔断/重试/隔离（§10.4） |
@@ -503,7 +503,7 @@ cherry-web/src/
 | MyBatis-Flex Boot 4/JDK 25 starter | `com.mybatis-flex`；Boot 4 starter `mybatis-flex-spring-boot4-starter` 已发布；**P0 实跑验证最新版在 Boot 4.1.0/JDK 25 下运行正常 + mybatis-spring 兼容 Spring 7**（文档已发≠运行兼容）；starter 不默认含 jdbc autoconfigure，须显式 `spring-boot-starter-jdbc`（§1）。**回退梯度**（starter 缺失/有 bug 时启用）：①保留 `mybatis-flex-core` + 自写轻量 `@AutoConfiguration`（保 BaseMapper/QueryWrapper/TableDef APT/审计 Listener/`@Column(isLogicDelete)`/`@Column(version)`）；②核心库不兼容 Spring 7/MyBatis-Spring 才退 `mybatis-spring-boot-starter`+自封装 BaseMapper（末选重写，须本身 Boot 4 兼容，见下文硬约束段） |
 | MyBatis-Flex 乐观锁冲突行为 | 冲突时**返回 affected=0、不自动抛异常**（仅 version 为 null 抛 `ENTITY_VERSION_NULL`，service 手查 `affected==0` 抛 `OptimisticLockException`->409，§5.1）。**P0 实跑确认文档行为** |
 | 时区映射（Connector/J 9.x + Flex/MyBatis-Spring，§10.6） | MySQL 连接 `serverTimezone=UTC` 行为 + Flex/MyBatis-Spring 对 `TIMESTAMP`（自动时区转换）vs `DATETIME`（字面值）映射、`LocalDateTime`/`Instant` `TypeHandler` 行为以实跑为准（勿假设，与 §1 Flex 验证同批）；P0 确认实体时间字段（审计 `create_time`/`update_time`、token `expires_at`、nonce 窗口）读写无时区漂移、Jackson 序列化为 ISO-8601 带偏移；**`serverTimezone` ≠ 会话 `time_zone`**：`onInsertValue="now()"` 与 MySQL `now()` 走会话 `time_zone`，须 `connectionInitSql=SET time_zone='+00:00'` 或 MySQL `default-time-zone='+00:00'` 保 UTC（`serverTimezone` 仅告知驱动服务器时区、不设会话），P0 实测；listener 取时用 `Instant.now()`/`LocalDateTime.now(ZoneOffset.UTC)` 非 `LocalDateTime.now()`（§10.6） |
-| springdoc Boot 4 | P0 验证 3.x；不过则文档暂缓 |
+| springdoc Boot 4 | P0 实跑：2.8.6 兼容 Boot 4.1（`springdoc-openapi-starter-webmvc-ui`；原估 3.x 不准，2.8.6 实跑通过） |
 | 虚拟线程属性名(Boot 4) + MDC 跨虚拟线程传递 + JDBC pinning + ThreadLocal 内存放大 | P0 确认属性名 + 配 `TaskDecorator`，验证 traceId 贯穿 `@Async`/虚拟线程；**实测 MySQL Connector/J 9.x 不 pin 虚拟线程**（驱动内 `synchronized` 会钉死 carrier、退化成串行，`-Djdk.tracePinnedThreads=full` 实测；必要时 DB 密集任务走独立平台线程池）；**ThreadLocal 内存放大**：`SecurityContextHolder`+MDC+`UserContextHolder`+`TenantContextHolder` 四套 ThreadLocal，VT 可海量并存、每 VT 持四套 map -> 内存随并发 VT 数线性增长，P0 压测观察；admin QPS 下通常无碍，必要时关键上下文考虑 JDK 25 `ScopedValue` 或限 VT 总量 |
 | Resilience4j Boot 4 | P0 验证 2.x |
 | MapStruct JDK 25 | P0 验证 1.6+ |

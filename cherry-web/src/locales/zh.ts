@@ -37,5 +37,19 @@ export default {
     422: '业务规则违反',
     429: '请求过于频繁，请稍后重试',
     500: '服务器内部错误'
+  },
+  // §10.5 字段级校验 i18n：后端 FieldErrorInfo.code 为 Spring FieldError.getCode()
+  // （如 NotBlank.userDto.userName，含字段名前缀）。前端先查全码、再查前缀（如 NotBlank）回退。
+  validation: {
+    NotBlank: '不能为空',
+    NotNull: '不能为空',
+    NotEmpty: '不能为空',
+    Size: '长度不合法',
+    Length: '长度不合法',
+    Email: '邮箱格式不正确',
+    Pattern: '格式不正确',
+    Min: '不能小于最小值',
+    Max: '不能大于最大值',
+    Range: '取值范围不合法'
   }
 }

@@ -35,7 +35,7 @@ function renderCharts(records: SysLogininforVo[]) {
     days.push(key.slice(5)) // MM-DD
     let s = 0, f = 0
     for (const r of records) {
-      if ((r.loginTime ?? '').slice(0, 10) === key) { r.status === 0 ? s++ : f++ }
+      if ((r.loginTime ?? '').slice(0, 10) === key) { if (r.status === 0) s++; else f++ }
     }
     success.push(s); fail.push(f)
   }

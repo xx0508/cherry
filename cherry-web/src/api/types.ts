@@ -80,7 +80,14 @@ export interface DeptQuery {
   status?: number
 }
 
-/** RFC 9457 ProblemDetail（后端 GlobalExceptionHandler；含业务 code 属性，§8） */
+/** 字段级校验错误（后端 GlobalExceptionHandler.FieldErrorInfo，§8/§10.5；携 code 不携文案、前端按 code 查 i18n 字典） */
+export interface FieldErrorInfo {
+  field: string
+  code?: string
+  rejectedValue?: unknown
+}
+
+/** RFC 9457 ProblemDetail（后端 GlobalExceptionHandler；含业务 code 属性 + 字段级 errors，§8） */
 export interface ProblemDetail {
   type?: string
   title?: string
@@ -89,6 +96,8 @@ export interface ProblemDetail {
   instance?: string
   /** 后端 setProperty("code", ...)：业务/ResultCode 码 */
   code?: number
+  /** @Valid 校验失败字段错误清单（400 VALIDATION_FAILED，§8/§10.5） */
+  errors?: FieldErrorInfo[]
 }
 
 /** GET /auth/captcha -> CaptchaVo { captchaId, image(base64 PNG) } */

@@ -5,10 +5,12 @@ import {
   addUser, authUserRole, changeUserStatus, getUserAuthRole, listUsers, refreshUserPerms, removeUsers, resetUserPwd, updateUser
 } from '@/api/system/user'
 import { deptTreeselect } from '@/api/system/dept'
+import { resolveApiErrorDetail, toApiError } from '@/api/request'
 import type { SysRoleVo, SysUserVo, TreeSelectVo, UserBody, UserQuery } from '@/api/types'
 import { useTable } from '@/utils/useTable'
 import { useDict } from '@/utils/dict'
 import { hasPerm } from '@/utils/permission'
+import { useFieldErrors } from '@/utils/fieldErrors'
 
 const { label, dicts } = useDict('sys_user_sex', 'sys_normal_disable')
 
@@ -31,6 +33,8 @@ function flattenDept(list: TreeSelectVo[]) {
 const dialog = reactive({ visible: false, title: '' })
 const formRef = ref<FormInstance>()
 const submitting = ref(false)
+// §8/§10.5 字段级校验错误回显：后端 400 VALIDATION_FAILED -> ProblemDetail.errors 按 field 回显到 el-form-item :error
+const { fieldErrors, setFieldErrors, clearFieldErrors } = useFieldErrors()
 const form = reactive<UserBody>({ deptId: undefined, userName: '', nickName: '', email: '', phone: '', sex: 0, password: '', status: 0, remark: '' })
 const rules: FormRules = {
   userName: [{ required: true, message: '请输入用户名称', trigger: 'blur' }],
@@ -41,10 +45,12 @@ const rules: FormRules = {
 
 function openAdd() {
   Object.assign(form, { id: undefined, deptId: undefined, userName: '', nickName: '', email: '', phone: '', sex: 0, password: '', status: 0, remark: '' })
+  clearFieldErrors()
   dialog.title = '新增用户'; dialog.visible = true
 }
 function openEdit(row: SysUserVo) {
   Object.assign(form, { id: row.id, deptId: row.deptId ?? undefined, userName: row.userName, nickName: row.nickName ?? '', email: row.email ?? '', phone: row.phone ?? '', sex: row.sex ?? 0, password: '', status: row.status, remark: row.remark ?? '' })
+  clearFieldErrors()
   dialog.title = '修改用户'; dialog.visible = true
 }
 async function submit() {
@@ -59,6 +65,11 @@ async function submit() {
     }
     ElMessage.success(form.id ? '修改成功' : '新增成功')
     dialog.visible = false; load()
+  } catch (e) {
+    // §8/§10.5：后端校验失败（400 VALIDATION_FAILED）回显字段级 errors；其余错误弹 detail 文案
+    const apiErr = toApiError(e)
+    setFieldErrors(apiErr.errors)
+    ElMessage.error(resolveApiErrorDetail(apiErr))
   } finally { submitting.value = false }
 }
 async function handleDelete(row: SysUserVo) {
@@ -70,6 +81,10 @@ async function handleStatusChange(row: SysUserVo) {
   try { await changeUserStatus({ userId: row.id, status: row.status }) }
   catch { row.status = row.status === 0 ? 1 : 0; return }
   ElMessage.success('状态更新成功')
+}
+function handleDialogClosed() {
+  formRef.value?.resetFields()
+  clearFieldErrors()
 }
 
 // ---------------- 角色分配 ----------------
@@ -175,31 +190,31 @@ onMounted(async () => {
       @size-change="(s: number) => onPageChange(1, s)" @current-change="(p: number) => onPageChange(p, query.pageSize)" />
 
     <!-- 用户 CRUD -->
-    <el-dialog v-model="dialog.visible" :title="dialog.title" width="620px" @closed="formRef?.resetFields()">
+    <el-dialog v-model="dialog.visible" :title="dialog.title" width="620px" @closed="handleDialogClosed">
       <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
-        <el-form-item v-if="form.id" label="用户名称" prop="userName">
+        <el-form-item v-if="form.id" label="用户名称" prop="userName" :error="fieldErrors.userName">
           <el-input v-model="form.userName" disabled />
         </el-form-item>
-        <el-form-item v-else label="用户名称" prop="userName">
+        <el-form-item v-else label="用户名称" prop="userName" :error="fieldErrors.userName">
           <el-input v-model="form.userName" />
         </el-form-item>
-        <el-form-item label="用户昵称" prop="nickName"><el-input v-model="form.nickName" /></el-form-item>
-        <el-form-item label="归属部门" prop="deptId">
+        <el-form-item label="用户昵称" prop="nickName" :error="fieldErrors.nickName"><el-input v-model="form.nickName" /></el-form-item>
+        <el-form-item label="归属部门" prop="deptId" :error="fieldErrors.deptId">
           <el-tree-select v-model="form.deptId" :data="deptOptions" node-key="id" check-strictly :render-after-expand="false"
             :props="{ label: 'label', children: 'children' }" placeholder="选择部门" style="width: 100%" />
         </el-form-item>
-        <el-form-item label="手机号" prop="phone"><el-input v-model="form.phone" /></el-form-item>
-        <el-form-item label="邮箱" prop="email"><el-input v-model="form.email" /></el-form-item>
-        <el-form-item label="性别" prop="sex">
+        <el-form-item label="手机号" prop="phone" :error="fieldErrors.phone"><el-input v-model="form.phone" /></el-form-item>
+        <el-form-item label="邮箱" prop="email" :error="fieldErrors.email"><el-input v-model="form.email" /></el-form-item>
+        <el-form-item label="性别" prop="sex" :error="fieldErrors.sex">
           <el-select v-model="form.sex">
             <el-option v-for="d in sexOptions" :key="d.dictValue" :label="d.dictLabel" :value="Number(d.dictValue)" />
           </el-select>
         </el-form-item>
-        <el-form-item v-if="!form.id" label="密码" prop="password"><el-input v-model="form.password" type="password" show-password /></el-form-item>
-        <el-form-item label="状态" prop="status">
+        <el-form-item v-if="!form.id" label="密码" prop="password" :error="fieldErrors.password"><el-input v-model="form.password" type="password" show-password /></el-form-item>
+        <el-form-item label="状态" prop="status" :error="fieldErrors.status">
           <el-radio-group v-model="form.status"><el-radio :value="0">正常</el-radio><el-radio :value="1">停用</el-radio></el-radio-group>
         </el-form-item>
-        <el-form-item label="备注" prop="remark"><el-input v-model="form.remark" type="textarea" /></el-form-item>
+        <el-form-item label="备注" prop="remark" :error="fieldErrors.remark"><el-input v-model="form.remark" type="textarea" /></el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="dialog.visible = false">取消</el-button>

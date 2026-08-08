@@ -26,6 +26,40 @@ jobs:
   backend:
     name: backend (JDK 25 + Boot 4.1)
     runs-on: ubuntu-latest
+    # §11/§13 CI 覆盖率门禁生效（alignment 偏差 #1 收口）：flow 测试（realmysql=true）+ CoverageGateIT
+    # 需真实 MySQL/Redis。GHA service container 起 mysql:9.1 + redis:7；flow 测试经 dev profile +
+    # DB_HOST env 覆盖连 127.0.0.1（dev profile datasource url 已 env 化，§11「不依赖外部常驻环境」）。
+    # 两 tier 分两次 mvn 调用（fork 隔离 FlexGlobalConfig 静态 dbType，坑 37）：
+    #   1) realmysql=false：unit + smoke(H2) + 静态分析 + failsafe(CoverageGateIT 跳过)
+    #   2) realmysql=true：flow(MySQL/Redis) + failsafe(CoverageGateIT 守门)
+    services:
+      mysql:
+        image: mysql:9.1
+        env:
+          MYSQL_ROOT_PASSWORD: cherry-ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -pcherry-ci"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=15
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=15
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_USERNAME: root
+      DB_PASSWORD: cherry-ci
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: 6379
     steps:
       - uses: actions/checkout@v4
 
@@ -36,11 +70,16 @@ jobs:
           java-version: '25'
           cache: maven
 
-      - name: Build, test, static analysis & coverage gate
+      - name: Unit + smoke + static analysis (H2 tier, realmysql=false)
         working-directory: cherry-server
         run: |
           chmod +x mvnw
           ./mvnw -B -ntp -P static-analysis verify
+
+      - name: Flow + coverage gate (MySQL/Redis tier, realmysql=true)
+        working-directory: cherry-server
+        run: |
+          ./mvnw -B -ntp verify -Dcherry.test.realmysql=true
 
       - name: Upload JaCoCo report
         if: always()
@@ -66,10 +105,11 @@ jobs:
           cache: npm
           cache-dependency-path: cherry-web/package-lock.json
 
-      - name: Install & build (vue-tsc --noEmit + vite build)
+      - name: Install + lint + build (eslint / vue-tsc --noEmit / vite build)
         working-directory: cherry-web
         run: |
           npm ci
+          npm run lint
           npm run build
 
       - name: Upload frontend dist

@@ -10,6 +10,7 @@ import org.springframework.core.Ordered;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -41,6 +42,9 @@ public class SecurityConfig {
         http
             .securityMatcher("/auth/**", "/system/**", "/monitor/**")
             .csrf(csrf -> csrf.disable())
+            // §6.1/§15 CORS：经 CorsConfigurationSource（framework-web CorsConfig 提供）处理跨源预检；
+            // 未接入则跨源 OPTIONS 预检被 authenticated 拦 401。withDefaults 无 source 时 no-op（安全）。
+            .cors(Customizer.withDefaults())
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .addFilterBefore(new TokenAuthFilter(userSessionPort), AuthorizationFilter.class)
             // §10.1 结构化日志 userId/tenantId（P10）：TokenAuthFilter 命中并推 UserContextHolder 后，

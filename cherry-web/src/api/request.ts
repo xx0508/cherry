@@ -2,13 +2,14 @@ import axios, { type AxiosError, type AxiosInstance, type InternalAxiosRequestCo
 import { getToken, setToken, removeToken } from '@/utils/auth'
 import { isCryptoPath, prepareCryptoRequest, decryptResponseBody } from '@/utils/crypto'
 import i18n from '@/locales'
-import type { LoginResponse, ProblemDetail } from './types'
+import type { FieldErrorInfo, LoginResponse, ProblemDetail } from './types'
 
 /**
  * 归一化 API 错误（后端 ProblemDetail + 安全头）。
  * - detail：后端 ProblemDetail.detail（i18n 已本地化，§10.5），前端直接渲染。
  * - captchaRequired：登录 401 时后端可能置 X-Captcha-Required: true（失败升级验证码，§6.3）。
  * - retryAfter：429 限流的 Retry-After（秒，§8/§10.4；429 非 401、不触发 refresh）。
+ * - errors：字段级校验错误（400 VALIDATION_FAILED，§8/§10.5；前端表单按 field 回显）。
  */
 export interface ApiError {
   status: number
@@ -16,6 +17,8 @@ export interface ApiError {
   detail?: string
   captchaRequired?: boolean
   retryAfter?: number
+  /** 字段级校验错误（400 VALIDATION_FAILED，§8/§10.5；前端表单按 field 回显） */
+  errors?: FieldErrorInfo[]
 }
 
 /** 由 store 注入的回调（避 request <-> store 循环依赖）。 */
@@ -93,16 +96,30 @@ async function refreshToken(): Promise<string> {
   return res.accessToken
 }
 
-function toApiError(error: AxiosError<ProblemDetail>): ApiError {
-  if (error.response) {
-    const { status, data, headers } = error.response
+export function toApiError(error: unknown): ApiError {
+  // axios 错误：带 response（ProblemDetail 或 filter 级 {code,msg}）
+  if (error && typeof error === 'object' && 'response' in error) {
+    const { status, data, headers } = (error as AxiosError<ProblemDetail>).response!
     return {
       status,
       code: data?.code,
       // ProblemDetail.detail 优先；filter 级 {code,msg} 响应无 detail -> 回退 msg（§8/§10.5 双形态兼容）
       detail: data?.detail ?? (data as { msg?: string } | undefined)?.msg,
       captchaRequired: headers?.['x-captcha-required'] === 'true',
-      retryAfter: headers?.['retry-after'] ? Number(headers['retry-after']) : undefined
+      retryAfter: headers?.['retry-after'] ? Number(headers['retry-after']) : undefined,
+      errors: data?.errors
+    }
+  }
+  // 拦截器 success handler 归一化的业务错误（{status,code,detail}）或已归一的 ApiError（含 errors）：透传字段
+  if (error && typeof error === 'object' && 'status' in error) {
+    const e = error as ApiError
+    return {
+      status: e.status,
+      code: e.code,
+      detail: e.detail,
+      errors: e.errors,
+      captchaRequired: e.captchaRequired,
+      retryAfter: e.retryAfter
     }
   }
   return { status: 0, detail: '网络错误，请检查连接' }
