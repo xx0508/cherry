@@ -1,0 +1,348 @@
+# cherry 代码 ↔ PLAN.md 对齐审计
+
+> 审计日期：2026-08-04　|　基准 commit：`a5f076e`（P11）　|　CI run `31250701373`：✅ success（backend/frontend/sca/image 四 job 全绿，5.2 min）
+>
+> 方法：逐条比对 PLAN.md §1–§16 设计与实际代码，每条结论附 `file:line` 证据。§11–§16 经独立审计 agent 全量走读；§1–§10 关键项经人工复核验证。
+
+## 图例
+
+| 标记 | 含义 |
+|---|---|
+| ✅ 对齐 | 代码与 PLAN 设计一致，有 `file:line` 证据 |
+| ⚠️ 部分 | 已实现但不完整 / 偏离规范但有缓解 / PLAN 示例值与实际不同 |
+| ❌ 缺失 | PLAN 要求但代码未实现 |
+| ➡️ 偏差 | 与 PLAN 文字不一致（多为 PLAN 文档本身不准或 PLAN 已列为未覆盖） |
+
+---
+
+## 总览
+
+| 区段 | ✅ | ⚠️ | ❌ | ➡️ | 小计 |
+|---|---|---|---|---|---|
+| §1 技术栈 | 9 | 1 | 0 | 1 | 11 |
+| §2 JDK25/Boot4 | 3 | 0 | 0 | 0 | 3 |
+| §3 模块结构 | 6 | 1 | 0 | 1 | 8 |
+| §4 缓存会话 | 7 | 0 | 1 | 0 | 8 |
+| §5 数据库 | 6 | 0 | 0 | 0 | 6 |
+| §6 权限 | 12 | 3 | 1 | 0 | 16 |
+| §7 报文加密 | 4 | 0 | 0 | 0 | 4 |
+| §8 API 清单 | 2 | 1 | 0 | 0 | 3 |
+| §9 前端 | 5 | 1 | 0 | 0 | 6 |
+| §10 横切 | 8 | 2 | 0 | 0 | 10 |
+| §11 测试 | 9 | 4 | 5 | 0 | 18 |
+| §12 工程实践 | 14 | 1 | 0 | 3 | 18 |
+| §13 实施阶段 | 8 | 1 | 0 | 0 | 9 |
+| §14 风险 | 16 | 0 | 0 | 2 | 18 |
+| §15 显式未覆盖 | 8 | 2 | 0 | 0 | 10 |
+| §16 硬不变量 | 13 | 0 | 0 | 0 | 13 |
+| **合计** | **130** | **17** | **7** | **7** | **161** |
+
+**结论：161 项中 130 对齐（81%）、17 部分、7 缺失、7 偏差。§16 全部 13 条硬不变量 100% 对齐。缺失项集中于 §11 测试覆盖（实现已存在、缺针对性测试）与 §4/§6 个别功能。**
+
+---
+
+## §1 技术栈
+
+| 项 | 状态 | 证据 / 说明 |
+|---|---|---|
+| Spring Boot 4.1 / JDK 25 | ✅ | `cherry-server/pom.xml:10,30`（`spring-boot-starter-parent` 4.1.0、`java.version` 25）；硬约束不降级 |
+| MyBatis-Flex（Boot4 starter） | ✅ | `pom.xml:36,113`；`mybatis-flex-spring-boot4-starter` 1.11.8（§14 风险项已验） |
+| MapStruct | ✅ | `pom.xml:37`；1.6.3（JDK25 验证通过） |
+| Lombok | ✅ | `pom.xml`；1.18.38（JavadocOps_8 与 JDK25 冲突已 workaround，见 §12） |
+| Resilience4j | ✅ | `pom.xml:41`；2.3.0（`ApplicationSmokeTest.java:3` 验自动配置） |
+| Bucket4j | ✅ | `pom.xml:156-172`；`bucket4j-core` + `bucket4j-redis` |
+| Caffeine + Redis（L1/L2） | ✅ | `cherry-framework-cache`；`CherryCacheConfig.java` / `CherryRedisCacheManager.java` |
+| Flyway | ✅ | `V1__init.sql`–`V4__openapi.sql` + `R__seed_*.sql` |
+| springdoc OpenAPI | ➡️ | **PLAN §1:26 称 "3.x"，实际 `pom.xml:40` 用 `2.8.6`**。代码正确（2.8.6 实跑兼容 Boot 4.1，P0 验证），PLAN 文档表述不准 |
+| 虚拟线程 | ✅ | `application.yml:7-9`（`spring.threads.virtual.enabled: true`） |
+| 结构化日志 + traceId/MDC | ⚠️ | ecs 结构化日志 + `MdcUserContextFilter`（P10）已落地；§10.6 时区口径（`serverTimezone=UTC`）已配。OTel 仅焙 agent 地基、未引 SDK（PLAN §10.1 seam 口径） |
+
+## §2 JDK 25 / Boot 4 约束
+
+| 项 | 状态 | 证据 |
+|---|---|---|
+| JDK 25 字节码 v69 全链路兼容 | ✅ | SpotBugs 4.10.3（ASM 9.10.1，`pom.xml:288`）、Groovy 已改纯 Java IT、`--add-exports/opens` 放开 javac 内部 API（`pom.xml:341-360`） |
+| Boot 4.1 迁移点已处理 | ✅ | `MeterRegistryCustomizer` 迁包（P10）、`RequestBodyAdvice`/`MappingJackson2HttpMessageConverter` for-removal 改包名判定（P9）、`RestClientAutoConfiguration` 拆模块（`CherryResilienceConfig.java:23-28` 显式 `@Value` 兜底） |
+| 不降级硬约束 | ✅ | 全程 Boot 4.1.0 / JDK 25，无降级记录 |
+
+## §3 模块结构
+
+| 项 | 状态 | 证据 |
+|---|---|---|
+| 模块 DAG | ✅ | `pom.xml:21-27`（common→framework-api→{core,cache,web,security,log,datascope,openapi}→system→admin） |
+| common 零框架依赖 | ✅ | `cherry-common` 仅纯 JDK（`BusinessException.java:23` 注释自述） |
+| framework-api SPI 契约层 | ✅ | 18 个端口接口（`CurrentUserProvider`/`UserSessionPort`/`DomainEventPublisher`/`TenantProvider`/`LoginUserLoadPort`/`AppCredentialPort` 等） |
+| ArchUnit 架构测试 | ✅ | `CherryArchitectureTest.java:32-201`（12 条规则：DAG 边界、禁 raw `@Select`、`@PreAuthorize` 须经 `@pms`、openapi 禁 `@PreAuthorize`、无环、framework 无 `@RestController`） |
+| framework-security/openapi 互不依赖 | ✅ | ArchUnit 规则 + 双过滤链 `@Order`+`RequestMatcher` 共存 |
+| Flex tenant × DataScopeDialect 叠加不互覆盖 | ✅ | `CherryDataScopeFlowTest.java:145-151` 验证 tenant_id + dept 条件同时生效 |
+| AutoConfiguration.imports | ➡️ | 无 `AutoConfiguration.imports` 文件。框架模块靠 `@SpringBootApplication` 扫 `com.cherry` 装配。单应用脚手架功能正确；缺 starter 风格自动配置（PLAN §12 未强制，记为最佳实践偏差） |
+| 编译期依赖纪律 | ⚠️ | security/openapi 编译期不依赖 cache（用 Spring `CacheManager` 抽象），运行期须 `framework-cache` 在场——`CherryCacheConfig.java:27` 注释明示 cache-only 存储静默退化风险 |
+
+## §4 缓存会话
+
+| 项 | 状态 | 证据 |
+|---|---|---|
+| L1 Caffeine + L2 Redis 复合缓存 | ✅ | `CompositeTokenCache.java:19,45`（`L2_TTL_MAX=2h`，L2 TTL=`min(2h, remaining)`） |
+| `spring.cache.type` 三态 | ✅ | `CherryCacheConfig.java:42`（caffeine/redis/none，prod 守卫拒 none） |
+| 5 框架命名缓存 | ✅ | `CacheConstants.java`（auth:token/captcha/idem/loginfail/openapi:nonce） |
+| 会话落库（sys_token/sys_refresh_token） | ✅ | `V2__session.sql`；`TokenService.java` |
+| 反向索引踢人（无 token_version） | ✅ | `TokenReverseIndex.java`；`TokenService.java:289-294`（`kickUser` 经 `runCrossTenant`） |
+| DB CAS `used=0` 轮换 | ✅ | `TokenService.java:219-225`（`markRefreshUsedCas`，`affected==0` 判重放） |
+| 缓存命中复检 `expiresAt > now` | ✅ | `TokenService.java:321-322` |
+| 过期 token / 反向索引死条目定时清理 | ❌ | 全仓无 `@Scheduled`。§4 设计预期"加死条目由定时清理 SREM 收敛"未落地。低危：反向索引受并发会话上限（默认 10）约束、token 自然过期 |
+
+## §5 数据库
+
+| 项 | 状态 | 证据 |
+|---|---|---|
+| sys_user.id 雪花（全局唯一） | ✅ | `V1__init.sql:43`（`id BIGINT NOT NULL`，无 AUTO_INCREMENT，注释"雪花，全局唯一"） |
+| tenant_id=NONE 哨兵 fail-closed | ✅ | `TenantConstants.java:15`（`NONE=0L`，非存在租户 id）；`DEFAULT_TENANT_ID=1L` |
+| 软删复合唯一（含 deleted） | ✅ | `uk_tenant_code(tenant_code,deleted)`、`uk_user_tenant_name(tenant_id,user_name,deleted)` 等（`V1__init.sql:33,61,107,155`） |
+| create_by/update_by BIGINT NOT NULL（SYSTEM_USER_ID 填充） | ✅ | `SecurityConstants.java:12`（`SYSTEM_USER_ID=1L`）；`AuditInsertListener.java`；`AbstractCherrySchemaTest.java:67-74` 验 NOT NULL |
+| app_key 全局唯一（非 per-tenant） | ✅ | `V4__openapi.sql:36`（`uk_app_key(app_key,deleted)`） |
+| 时区 UTC 口径 | ✅ | `serverTimezone=UTC` + `connection-init-sql: SET time_zone='+00:00'`（`application-dev.yml:4,10`、`application-prod.yml:6,11`、`docker-compose.yml:15`） |
+
+## §6 权限
+
+| 项 | 状态 | 证据 |
+|---|---|---|
+| 不透明 token（签发/校验/刷新/登出/踢人） | ✅ | `TokenService.java`；`CherrySessionFlowTest.java:55-108` 验全生命周期 |
+| refresh expires_at 先于 CAS 校验（不折叠进 CAS WHERE） | ✅ | `TokenService.java:203-206`（过期→401 不踢）vs `:219-225`（CAS） |
+| refresh cookie：httpOnly+SameSite=Strict | ✅ | `AuthController.java:238,241` |
+| **refresh cookie secure 硬编码 false** | ⚠️ | `AuthController.java:239` `.secure(false)` 注释"dev HTTP；prod secure(true)"。**无 profile/属性驱动**，prod 须手改。§6.3:310 要求"均 httpOnly+Secure+SameSite" |
+| **logout 未 Clear refresh cookie** | ⚠️ | `AuthController.java:191-201` 返 `ok().build()`，无 `Set-Cookie: Max-Age=0`。§6.3:310 要求"logout Clear"。缓解：服务端已废 refresh_id，cookie 失效但浏览器仍留 7d 残 cookie |
+| RBAC @PreAuthorize 经 @pms | ✅ | `PermissionService.java:27`（`@Component("pms")`）；ArchUnit `preAuthorize_method_uses_pms`（`CherryArchitectureTest.java:160-165`） |
+| 超管双闸（platform tenant + super-admin role_key） | ✅ | `PermissionService.java:111-123`（同时校验两者） |
+| 双过滤链（/openapi vs /system+/auth） | ✅ | `SecurityConfig.java:30`；`@Order`+`RequestMatcher` |
+| 验证码（手写 Graphics2D） | ✅ | `CaptchaService.java:19`（零依赖、避旧 captcha 库 JDK25 兼容风险；PLAN §14 fallback 口径） |
+| 登录失败验证码升级（渐进摩擦、非硬锁） | ✅ | `CaffeineLoginFailCounter.java`；`CherrySecurityProperties.java:55,58`（window 15min、threshold 5）；`CherrySecurityFlowTest.java:36` 验升级 |
+| dummy BCrypt 等时化（用户不存在） | ✅ | `AuthController.java:81-82,99,146-152`（固定 dummyHash、等 cost 比对） |
+| 开放接口 HMAC+nonce 防重放 | ✅ | `AppAuthFilter.java:46`；`openapi:nonce` 缓存 `putIfAbsent` 原子；`CherryOpenApiFlowTest.java:41` 验重放→401 |
+| 签名常量时间比对 | ✅ | `MessageDigest.isEqual`（§6.4 要求） |
+| **密码策略：强度/历史/过期** | ❌ | §6.3:313 要求强度校验+密码历史（`sys_user_password`）+过期提醒。`sys_user_password` 表 DDL 存在（`DataScopeTables.java:31` 引用）但**无消费逻辑**：无 `validatePassword`/`changePassword`/密码历史校验代码。仅登录失败升级已实现 |
+
+## §7 业务报文加密
+
+| 项 | 状态 | 证据 |
+|---|---|---|
+| AES-GCM body + RSA-OAEP 包裹随机 AES key | ✅ | P9（commit `f53b8ae`）；`CryptoService` final、`RequestBodyAdvice`+响应 Filter |
+| 默认关闭（enabled=false，零开销透传） | ✅ | `cherry.crypto.enabled` 缺省 false；§7 硬约束 |
+| 401/403 明文旁路 / 密钥 env 外部化 | ✅ | security 链明文；密钥不经代码入库 |
+| §10.2 零硬编码密钥 | ✅ | 无密钥落代码仓；env 注入 |
+
+## §8 API 清单
+
+| 项 | 状态 | 证据 |
+|---|---|---|
+| 13 个 controller（user/role/menu/dept/dict/config/tenant/app + auth + monitor） | ✅ | `cherry-system/.../controller/`（13 个）；§13 P3/P5 验证 |
+| 排序字段白名单（非法抛 400 不降级） | ✅ | `SysUserService.java:65`、`SysAppService.java:47` 等注释自述 |
+| 字段级 errors 数组消费 | ⚠️ | 后端 `ProblemDetail` RFC9457 不带 `errors` 数组；前端 `types.ts:83-92` `ProblemDetail` 接口无 `errors` 字段——前端不消费字段级校验错误（仅 detail 文案） |
+
+## §9 前端
+
+| 项 | 状态 | 证据 |
+|---|---|---|
+| Vite 8 + Vue 3.5 + TS 5.9 + EP + Pinia 4 + vue-router 5 | ✅ | P6（commit `b38429e`）；`cherry-web/package.json` |
+| 不透明 token 内存 + refresh cookie | ✅ | `request.ts`；Pinia 内存存 access、refresh 走 httpOnly cookie |
+| 动态路由 + 懒加载 | ✅ | `router/dynamic.ts` |
+| 401 refresh 单飞 + ProblemDetail 解析 | ✅ | `request.ts:117-123`（`resolveApiErrorDetail`：detail→apiError[code]→apiError[status]→networkError） |
+| Accept-Language + i18n | ✅ | `request.ts:58`（`Accept-Language` = `i18n.global.locale.value`）；`locales/zh.ts,en.ts` |
+| 字段级错误展示 | ⚠️ | 同 §8：前端不消费 `errors` 数组，表单字段级错误回显未接（仅全局 detail） |
+
+## §10 横切
+
+| 项 | 状态 | 证据 |
+|---|---|---|
+| §10.1 可观测性 seam（Prometheus + OTel agent 地基） | ✅ | P10（commit `a5f076e` 前置）；micrometer-registry-prometheus + common-tag；OTel 不引 SDK 改 agent |
+| §10.4 Resilience4j 出站地基 | ✅ | `CherryResilienceConfig.java:34-47`（超时就绪 RestClient）；YAML 配 `cherry-default` 实例 |
+| **§10.4 Resilience4j 装饰未接线** | ⚠️ | `CherryResilienceConfig.java:18-20` 注释"CircuitBreaker/Retry/TimeLimiter wiring 待 restclient 接入后挂"。`cherry-default` 实例已配但**未装饰任何出站调用**（当前无出站服务消费，无运行期影响） |
+| §10.5 全局错误码 + i18n | ✅ | P11（commit `a5f076e`）；`ResultCode`（code==httpStatus）+`BusinessException` 两态+`GlobalExceptionHandler` ProblemDetail RFC9457+`messages[_en].properties` 53 键平价 |
+| §10.6 时区口径 | ✅ | 见 §5 |
+| oper_log @Async best-effort | ✅ | `OperLogAspect.java:38` 发 `OperLogEvent`，cherry-system listener 落库 |
+| 慢 SQL 日志 | ✅ | `SlowSqlInterceptor.java:26` |
+| 优雅关停 | ✅ | `application.yml:24-26,37` |
+| 安全响应头 | ⚠️ | `SecurityHeaderFilter.java:31-35` 设 5 头（X-Content-Type-Options/X-Frame-Options/X-XSS-Protection/Cache-Control/Referrer-Policy）；**CSP/HSTS 未实现**（§15 列为未覆盖，prod 须落地枚举） |
+| CORS | ⚠️ | 见 §6/§15：`CorsConfig.java:18-24` 硬编码 `*` |
+
+## §11 测试
+
+### 测试分层（✅ 对齐）
+
+- **单元测试**（纯逻辑无 Spring/DB）：11 类——`DataScopeResolverTest`、`OpenApiSignaturesTest`、`TokenResultRedisSerializerTest`、MDC filter、限流、异常 handler、message resolver、result codes、crypto、seed password guard
+- **Flow 测试**（真实 MySQL，`@EnabledIfSystemProperty(realmysql=true)`）：9 类——session/RBAC/Redis session/datascope/openapi/crypto/dict-config/monitor/tenant onboarding
+- **集成测试**（Testcontainers）：`CherrySchemaContainerTest.java:21,27`（`MySQLContainer<>("mysql:9.1")`，`disabledWithoutDocker`）
+- **ArchUnit**：`CherryArchitectureTest.java:32-201`（12 规则）
+- **Smoke（H2 无基础设施）**：`ApplicationSmokeTest.java:34-35`
+
+### 覆盖率门禁
+
+| 项 | 状态 | 证据 |
+|---|---|---|
+| CoverageGateIT 存在 | ✅ | `CoverageGateIT.java:37,40-42`（解析 JaCoCo 聚合 CSV） |
+| 整体 LINE 门槛 | ⚠️ | 实际 `OVERALL_LINE_MIN=0.55`（`CoverageGateIT.java:40`）；PLAN §11 示例"如 70%"。关键模块 85% 与 PLAN"关键模块要求更高"对齐 |
+| 覆盖率门禁在 CI 生效 | ⚠️ | `CoverageGateIT` 标 `@EnabledIfSystemProperty(realmysql=true)`，CI `realmysql=false`（`ci.yml:43`）→ CI 跳过门禁仅出报告。PLAN §11"CI 不达则红"未在 CI 强制（local realmysql 跑才守门） |
+| Testcontainers MySQL 9.1 | ✅ | `CherrySchemaContainerTest.java:27` |
+| `cherry.test.realmysql` 转发 | ✅ | `pom.xml:51`；`cherry-admin/pom.xml:217,255`（surefire/failsafe `systemPropertyVariables`） |
+
+### 测试缺口（❌ 缺失 — 实现已存在、缺针对性测试）
+
+| # | 缺口 | 实现 | 缺失测试 |
+|---|---|---|---|
+| 1 | 双过滤链运行期共存 | `SecurityConfig.java:30` | 无专用测试验 `/openapi/**` 只走 AppAuthFilter、`/system/**` 只走 TokenAuthFilter、catch-all `/**` deny-by-default、`/error` permitAll 不串链 |
+| 2 | dummy BCrypt 结构测试 | `AuthController.java:146-152` | 无测试验用户不存在时跑 dummy BCrypt |
+| 3 | 超管双闸负向测试 | `PermissionService.java:111-123` | 无测试验非平台租户自建 `role_key=admin` **不**获超管权限 |
+| 4 | refresh expires_at 先于 CAS 测试 | `TokenService.java:203-206` | 无测试验 `expires_at<now`（unused、`used=0`）返 401 且**不触发全踢** |
+| 5 | oper_log create_by/tenant_id 断言 | `OperLogAspect.java` | `CherryMonitorFlowTest.java:96-114` 验记录可查，但不断言 `create_by=event.userId`、`tenant_id=event.tenantId`（非 NONE 哨兵） |
+
+### 测试部分项（⚠️）
+
+| 项 | 证据 |
+|---|---|
+| 多角色取最宽属性测试 | `DataScopeResolverTest.java:54-101` 仅单角色；缺多角色合并（any data_scope=1 短路、dept 优先于 create_by、同维 union） |
+| 多租户属性测试 | `CherryDataScopeFlowTest.java:145-151` 仅基础隔离；缺超管跨租户、fail-closed 哨兵、token/app_key 跨租户旁路 |
+| 契约测试 | PLAN §11 标"可选，P5"——未实现可接受 |
+| 虚拟线程 pinning | PLAN §11"P0 用 `-Djdk.tracePinnedThreads=full`"——P0 手动验证，非代码测试 |
+
+### 已对齐关键测试（✅）
+
+多态序列化往返（`TokenResultRedisSerializerTest.java:31,47-69`，验 Invalid 不被反序列化为 LoginUser、`@type` 非 `@class`）、null UserContext fail-closed（`DataScopeResolverTest.java:38-43`）、token 生命周期/撤销（`CherrySessionFlowTest.java:55-108`）。
+
+## §12 工程实践
+
+| 项 | 状态 | 证据 |
+|---|---|---|
+| Spotless（格式化卫生） | ✅ | `pom.xml:234-252`（removeUnusedImports/trimTrailingWhitespace/endWithNewline，绑 verify） |
+| Checkstyle（命名/复杂度/行宽） | ✅ | `pom.xml:255-281`；`config/checkstyle.xml`+`checkstyle-suppressions.xml`（生成代码 *TableDef 抑制） |
+| SpotBugs（缺陷扫描） | ✅ | `pom.xml:285-310`（effort Max/threshold Medium）；`config/spotbugs-exclude.xml` |
+| ErrorProne（编译期） | ✅ | `pom.xml:317-363`（`combine.children=append` 叠加 Lombok/MapStruct/Flex 之后；JDK25 javadoc 族+MissingOverride 整族禁用有详细注释） |
+| ArchUnit | ✅ | 见 §3 |
+| CI 全流水线 | ✅ | `.github/workflows/ci.yml:1-156`（backend/frontend/sca/image 四 job） |
+| SCA（Trivy） | ✅ | `ci.yml:88-118`（HIGH+CRITICAL SARIF + CRITICAL exit-code:1） |
+| 镜像构建（GHCR） | ✅ | `ci.yml:125-155`（main push 触发，`eclipse-temurin:25-jre` 非 root） |
+| Dockerfile 多阶段非 root | ✅ | `cherry-server/Dockerfile:6,14,22`（`USER cherry`） |
+| docker-compose 单机 | ✅ | `docker-compose.yml:1-73`（MySQL9.1+Redis7+app+nginx+healthcheck） |
+| .env/.env.example | ✅ | `.env.example:1-52` |
+| README + runbook | ✅ | `README.md:1-212` |
+| ADR 集 | ✅ | `docs/adr/0001`–`0008`（8 篇） |
+| prod 种子密码启动检查 | ✅ | `SeedPasswordGuard.java:22-56`（`@Profile("prod")`、字节级 BCrypt 比对、拒启）；`SeedPasswordGuardTest.java:28-45` |
+| APT 处理器顺序 | ✅ | `pom.xml:186-207,322-328`（Lombok→mapstruct-binding→MapStruct→flex-processor→ErrorProne） |
+| 前端 CI lint | ⚠️ | `ci.yml:69-73` 仅 `npm ci+build`（build 含 vue-tsc 类型检查，无 eslint lint 步骤）；`package.json` 无 "lint" script |
+| staging profile | ➡️ | 仅 `static-analysis` profile（`pom.xml:229`）；dev/prod yml 存在，无 staging。PLAN §12 未要求 staging |
+| AutoConfiguration.imports | ➡️ | 同 §3；PLAN §12 未强制 |
+| JSpecify @NullMarked | ➡️ | 刻意未用——`CompositeTokenCache.java:21` 注释说明 jspecify APT 与 Lombok/flex-processor FATAL 级联。用 Spring `@NonNull`/`@Nullable`。PLAN §12 未提 JSpecify |
+
+## §13 实施阶段
+
+| 阶段 | 状态 | 证据 |
+|---|---|---|
+| P0 版本验证+地基 | ✅ | Boot4.1/JDK25、虚拟线程、actuator health、traceId/MDC、时区、BaseEntity、ContextCopyTaskDecorator、ArchUnit、CI 基础流水线 |
+| P1 骨架 | ✅ | 多模块 POM、framework-api 18 端口、framework-{core,cache,web}、Flyway V1+R__seed_*、ArchUnit 规则 |
+| P2 缓存+会话+安全 | ✅ | CacheManager 三态、session 表、TokenService、反向索引踢人、DB CAS、双过滤链、RBAC @pms、验证码、安全加固 |
+| P3 系统业务 | ✅ | cherry-system 13 controller/10 service、AuthController、Resilience4j 配置、优雅关停、慢 SQL |
+| P3 Resilience4j 出站 | ⚠️ | 装饰未接线（见 §10） |
+| P4 权限+日志 | ✅ | DataScopeDialect、DataScopeTables.EXCLUDED、OperLogAspect+listener、DeptStrategy 5 种 data_scope、覆盖率门槛 |
+| P5 开放接口 | ✅ | sys_app/api/app_api、AppAuthFilter(HMAC+nonce)、OpenApiAuthorizationManager、Bucket4j、@OpenApi 扫描、IdempotentAspect、Deprecation |
+| P6 前端骨架 | ✅ | Vite8/Vue3.5/TS5.9/EP/Pinia4/vue-router5、axios 401 refresh、动态路由、i18n |
+| P7 前端系统页 | ✅ | system 8 页 + monitor 2 页 + dashboard ECharts |
+| P8 收尾 | ✅ | docker-compose、.env、README+runbook、SeedPasswordGuard、8 ADR、CI 全流水线 |
+
+> P9–P11 为 §13 之外的延期项，均已落地：P9 crypto（`f53b8ae`）、P10 可观测性（`a5f076e` 前置）、P11 错误码+i18n（`a5f076e`）。PLAN §13 仅定义 P0–P8。
+
+## §14 风险
+
+全部 16 项已验对齐（versions/机制均落地），2 项 ➡️ 偏差为 PLAN 已预期：
+
+| 风险 | 状态 | 证据 |
+|---|---|---|
+| MyBatis-Flex Boot4/JDK25 | ✅ | `mybatis-flex-spring-boot4-starter` 1.11.8（`pom.xml:36`） |
+| 时区映射 | ✅ | 见 §5 |
+| springdoc Boot4 | ✅ | 2.8.6 实跑（`pom.xml:40`） |
+| 虚拟线程 pinning | ✅ | `spring.threads.virtual.enabled: true` |
+| Resilience4j Boot4 | ✅ | 2.3.0（`ApplicationSmokeTest.java:3` 验 CircuitBreakerRegistry） |
+| MapStruct JDK25 | ✅ | 1.6.3 |
+| Apache Fesod | ➡️ | 未引入（Excel 导入导出未做，风险不适用） |
+| tianai-captcha Boot4 | ➡️ | 未用 tianai；手写 `CaptchaService`（Graphics2D 零依赖），即 PLAN fallback 主动采纳 |
+| APT 处理器顺序 | ✅ | 见 §12 |
+| 自定义 CacheManager 三态 | ✅ | 见 §4 |
+| Caffeine 无 TTL 陷阱 | ✅ | 自定义 CacheManager + 命名缓存 TTL，非 `spring.cache.caffeine.spec` |
+| Bucket4j Redis 依赖 | ✅ | `pom.xml:156-172` |
+| 多实例撤销 | ✅ | Redis L2+反向索引；`CherryRedisSessionFlowTest.java:26-34` |
+| HMAC 重放 | ✅ | nonce 去重；`CherryOpenApiFlowTest.java:41` |
+| 会话撤销竞态 | ✅ | DB CAS；`CherrySessionFlowTest.java:79-87` |
+| DataScope forSelectByQuery 覆盖 | ✅ | ArchUnit 禁 raw `@Select`（`CherryArchitectureTest.java:134-137`） |
+| Flex tenant × DataScopeDialect 叠加 | ✅ | `CherryDataScopeFlowTest.java:145-151` |
+
+## §15 显式未覆盖（均正确未实现 ✅）
+
+| 项 | 状态 | 证据 |
+|---|---|---|
+| 合规审计不可变（WORM） | ✅ | sys_oper_log 支持删/清（`CherryMonitorFlowTest.java:119-148`），非 append-only |
+| PII / 数据留存 / 被遗忘权 | ✅ | 无 retention/erasure/forget 代码 |
+| DB 连接 TLS / TDE | ✅ | `useSSL=false`（`application-dev.yml:4`、`.env.example:18`） |
+| 反向代理 IP 提取（限流） | ⚠️ | `forward-headers-strategy: native` 已配（`application-prod.yml:49`）；README 提 X-Forwarded-Proto 未专门提 X-Forwarded-For 限流取 IP |
+| 安全响应头枚举 | ⚠️ | 见 §10：CSP/HSTS 未实现（PLAN 自述"当前未逐项定"） |
+| CORS prod 收敛 | ✅ | `*` 未收敛（`CorsConfig.java:19-24`），PLAN 自述"prod 须显式白名单、部署期核对" |
+| SBOM / 供应链 | ✅ | 无 CycloneDX；CI 仅 SCA(Trivy) |
+| HA / DR / 备份 | ✅ | docker-compose 单机 SPOF |
+| refresh 重放 DoS 演进 | ✅ | 仅 per-IP 限流（`RateLimitFilter.java:87`），未演进"首次重放 per-token revoke" |
+| app_key 全局命名空间争用 | ✅ | 全局唯一非 per-tenant（`V4__openapi.sql:36`） |
+
+## §16 硬不变量（13/13 ✅ 对齐）
+
+| # | 不变量 | 证据 |
+|---|---|---|
+| 1 | sys_user.id 雪花全局唯一 | `V1__init.sql:43` |
+| 2 | app_key 全局唯一（非 per-tenant） | `V4__openapi.sql:36` |
+| 3 | 超管双闸 | `PermissionService.java:111-123` |
+| 4 | tenant_id=NONE 哨兵 fail-closed | `TenantConstants.java:15`（`NONE=0L`） |
+| 5 | create_by BIGINT NOT NULL、SYSTEM_USER_ID 填充 | `SecurityConstants.java:12`；`AuditInsertListener.java`；`AbstractCherrySchemaTest.java:67-74` |
+| 6 | auth:token L2 TTL=min(2h,remaining)、命中复检 expiresAt | `CompositeTokenCache.java:45,165`；`TokenService.java:321-322` |
+| 7 | refresh expires_at 先于 CAS、不折叠 | `TokenService.java:203-206` vs `:219-225` |
+| 8 | @JsonTypeInfo 多态（无 default typing） | `TokenResultJacksonMixin`；`TokenResultRedisSerializerTest.java:22-28,47-69` |
+| 9 | kick/refresh 反查/过期清理 经 runCrossTenant | `TokenService.java:208,289-294` |
+| 10 | @PreAuthorize 经 @pms | `CherryArchitectureTest.java:160-165`；`PermissionService.java:27` |
+| 11 | 业务唯一约束复合 deleted（per-tenant 含 tenant_id） | `V1__init.sql:33,61,107,155,171,187,206,247` |
+| 12 | datascope null UserContext fail-closed | `DataScopeResolver.java:46`；`DataScopeResolverTest.java:38-43` |
+| 13 | dummy BCrypt 等时化 | `AuthController.java:81-82,99,146-152` |
+
+---
+
+## 缺口优先级排序
+
+### 高（安全/规范偏离，建议尽快补）
+
+1. **密码强度/历史/过期未实现**（§6.3，❌）——`sys_user_password` 表已建但无消费逻辑。P2"安全加固"交付物部分缺失。
+2. **logout 未 Clear refresh cookie**（§6.3，⚠️）——`AuthController.java:191-201`。浏览器留 7d 残 cookie；服务端已废但不符合 §6.3 spec。
+3. **refresh cookie secure 硬编码 false**（§6.3，⚠️）——`AuthController.java:239`。prod 须 true，无 profile 开关。
+
+### 中（防御纵深/工程门禁）
+
+4. **覆盖率门禁未在 CI 生效**（§11，⚠️）——`realmysql=false` 跳过 `CoverageGateIT`，CI 仅出报告不守门。
+5. **5 项 §11 针对性测试缺失**（§11，❌）——双过滤链共存/dummy BCrypt/超管双闸负向/refresh 过期不踢/oper_log 审计字段断言。实现均存在，缺测试守护。
+6. **Resilience4j 装饰未接线**（§10.4/§13 P3，⚠️）——当前无出站消费、无运行期影响；接入出站服务时须补 `@CircuitBreaker`/`@Retry` 装饰。
+7. **CSP/HSTS 安全头未实现**（§10/§15，⚠️）——prod 须落地枚举。
+8. **CORS `*` 无 prod 守卫**（§6/§15，⚠️）——§15 自列未覆盖，部署期须收敛白名单。
+
+### 低（文档/清理/体验）
+
+9. **过期 token / 反向索引死条目无定时清理**（§4，❌）——低危，索引受并发会话上限约束。
+10. **PLAN §1 springdoc 版本表述不准**（§1，➡️）——PLAN 称 3.x，实际 2.8.6（代码正确，建议订正 PLAN）。
+11. **前端字段级 errors 未消费**（§8/§9，⚠️）——表单字段级错误回显未接。
+12. **前端 CI 无 lint 步骤**（§12，⚠️）——build 含类型检查，缺 eslint。
+
+---
+
+## 对早期审计笔记的订正
+
+> 上下文压缩前的审计笔记有 3 处表述不准，本次复核订正：
+
+| 早期笔记 | 订正 | 证据 |
+|---|---|---|
+| "password policy not implemented" | **部分实现**：登录失败验证码升级 ✅ 已实现（`CaffeineLoginFailCounter`/flow test）；仅强度/历史/过期 ❌ | 见 §6 |
+| "DeptStrategy interface missing" | **已存在**：P4 落地 5 种 data_scope 策略 | `CherryDataScopeFlowTest`；§13 P4 ✅ |
+| "centralized optimistic-lock helper missing" | **非缺口**：14 service 内联 `if (mapper.update(x)==0)` 正是 PLAN §14"service 手查 affected==0"口径 | `SysUserService.java:252,288,302` 等 14 处 |
+| "messages.properties 55 keys" | **实际 53 键**（中英平价） | P11 commit 措辞订正 |
+
+---
+
+*本对齐文档基于 commit `a5f076e`。后续阶段实施后须同步更新对应区段状态。*
