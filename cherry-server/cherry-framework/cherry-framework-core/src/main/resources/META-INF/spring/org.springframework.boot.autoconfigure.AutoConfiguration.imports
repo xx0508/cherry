@@ -1,0 +1,3 @@
+com.cherry.framework.core.config.MyBatisFlexConfig
+com.cherry.framework.core.config.AsyncConfig
+com.cherry.framework.core.ratelimit.CherryRateLimitLocalConfiguration

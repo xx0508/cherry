@@ -6,7 +6,8 @@ import com.cherry.framework.core.ratelimit.RateLimiter;
 import com.cherry.framework.openapi.CherryOpenApiProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.autoconfigure.AutoConfigureBefore;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -31,7 +32,8 @@ import org.springframework.security.web.access.intercept.AuthorizationFilter;
  * {@link OpenApiAuthorizationManager}+{@link OpenApiRateLimitFilter}，spring-security 类型走外部依赖；
  * 两条链靠 {@code @Order}+{@code RequestMatcher} 共存、编译期互不引用。
  */
-@Configuration
+@AutoConfigureBefore(name = "org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration")
+@AutoConfiguration
 @EnableConfigurationProperties(CherryOpenApiProperties.class)
 public class OpenApiSecurityConfig {
 

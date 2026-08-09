@@ -9,7 +9,7 @@ import io.lettuce.core.cluster.RedisClusterClient;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 
@@ -34,7 +34,7 @@ import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactor
  *       （local 配置仅在 caffeine/none 注册，三模式确定性单 bean）。</li>
  * </ul>
  */
-@Configuration
+@AutoConfiguration
 @ConditionalOnClass(LettuceBasedProxyManager.class)
 @ConditionalOnProperty(name = "spring.cache.type", havingValue = "redis")
 public class CherryRateLimitRedisConfiguration {

@@ -6,7 +6,7 @@ import com.mybatisflex.core.dialect.DbType;
 import com.mybatisflex.core.dialect.DialectFactory;
 import com.mybatisflex.spring.boot.MyBatisFlexCustomizer;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 
 /**
  * 数据范围装配（§5.4，framework-datascope）。
@@ -19,7 +19,7 @@ import org.springframework.context.annotation.Configuration;
  * 覆盖默认、即使默认已惰性计算亦被替换（§5.4）。与 framework-core 的 {@code MyBatisFlexConfig}（注册租户工厂/审计 listener）
  * 互不干扰：tenant（{@code TenantFactory}）与 datascope（{@code DataScopeDialect}）各 hook 正交叠加（§5.4）。
  */
-@Configuration
+@AutoConfiguration
 public class DataScopeConfig implements MyBatisFlexCustomizer {
 
     private final CurrentUserProvider currentUserProvider;

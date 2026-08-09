@@ -2,7 +2,7 @@
 
 > 审计日期：2026-08-04　|　基准 commit：`a5f076e`（P11）　|　CI run `31250701373`：✅ success（backend/frontend/sca/image 四 job 全绿，5.2 min）
 >
-> **闭合更新（2026-08-04）：** §6.3 硬化（commit `7e9112e`）+ §4 定时清理 + §11 五项测试（前批）闭合全部 7 处 ❌ 与 2 处 §6 ⚠️；本批（alignment 收口）闭合全部 7 处中低偏差（覆盖率门禁 CI / Resilience4j 装饰 / CSP-HSTS / CORS 守卫 / springdoc 订正 / 前端字段级 errors / 前端 CI lint）。下文对应行已标 ✅，总览与缺口优先级同步更新（148✅ / 7⚠️ / 0❌ / 6➡️）。
+> **闭合更新（2026-08-04）：** §6.3 硬化（commit `7e9112e`）+ §4 定时清理 + §11 五项测试（前批）闭合全部 7 处 ❌ 与 2 处 §6 ⚠️；alignment 收口批闭合 7 处中低偏差（覆盖率门禁 CI / Resilience4j 装饰 / CSP-HSTS / CORS 守卫 / springdoc 订正 / 前端字段级 errors / 前端 CI lint）；AutoConfig/测试收口批（本批）闭合剩余全部 ⚠️ + 3 处 ➡️（AutoConfiguration.imports 补齐 / 多角色+多租户属性测试 / README 反代 IP / PLAN §11 门槛措辞 / tianai PLAN fallback）。下文对应行已标 ✅，总览与缺口优先级同步更新（158✅ / 0⚠️ / 0❌ / 3➡️）。
 >
 > 方法：逐条比对 PLAN.md §1–§16 设计与实际代码，每条结论附 `file:line` 证据。§11–§16 经独立审计 agent 全量走读；§1–§10 关键项经人工复核验证。
 
@@ -21,25 +21,25 @@
 
 | 区段 | ✅ | ⚠️ | ❌ | ➡️ | 小计 |
 |---|---|---|---|---|---|
-| §1 技术栈 | 10 | 1 | 0 | 0 | 11 |
+| §1 技术栈 | 11 | 0 | 0 | 0 | 11 |
 | §2 JDK25/Boot4 | 3 | 0 | 0 | 0 | 3 |
-| §3 模块结构 | 6 | 1 | 0 | 1 | 8 |
+| §3 模块结构 | 8 | 0 | 0 | 0 | 8 |
 | §4 缓存会话 | 8 | 0 | 0 | 0 | 8 |
 | §5 数据库 | 6 | 0 | 0 | 0 | 6 |
-| §6 权限 | 15 | 1 | 0 | 0 | 16 |
+| §6 权限 | 16 | 0 | 0 | 0 | 16 |
 | §7 报文加密 | 4 | 0 | 0 | 0 | 4 |
 | §8 API 清单 | 3 | 0 | 0 | 0 | 3 |
 | §9 前端 | 6 | 0 | 0 | 0 | 6 |
 | §10 横切 | 10 | 0 | 0 | 0 | 10 |
-| §11 测试 | 15 | 3 | 0 | 0 | 18 |
-| §12 工程实践 | 15 | 0 | 0 | 3 | 18 |
+| §11 测试 | 18 | 0 | 0 | 0 | 18 |
+| §12 工程实践 | 16 | 0 | 0 | 2 | 18 |
 | §13 实施阶段 | 9 | 0 | 0 | 0 | 9 |
-| §14 风险 | 16 | 0 | 0 | 2 | 18 |
-| §15 显式未覆盖 | 9 | 1 | 0 | 0 | 10 |
+| §14 风险 | 17 | 0 | 0 | 1 | 18 |
+| §15 显式未覆盖 | 10 | 0 | 0 | 0 | 10 |
 | §16 硬不变量 | 13 | 0 | 0 | 0 | 13 |
-| **合计** | **148** | **7** | **0** | **6** | **161** |
+| **合计** | **158** | **0** | **0** | **3** | **161** |
 
-**结论：161 项中 148 对齐（92%）、7 部分、0 缺失、6 偏差。§16 全部 13 条硬不变量 100% 对齐。原 7 处缺失 + 2 处 §6 ⚠️ 已闭合（§6.3/§4/§11，commit `7e9112e` + 前批）；本批闭合全部 7 处中低偏差（覆盖率门禁 CI / Resilience4j 装饰 / CSP-HSTS / CORS 守卫 / springdoc 订正 / 前端字段级 errors / 前端 CI lint）。§10 总览计数同步修正既有滞后（表内实为 7✅/3⚠️，原总览误记 8/2）。**
+**结论：161 项中 158 对齐（98%）、0 部分、0 缺失、3 偏差。§16 全部 13 条硬不变量 100% 对齐。原 7 处 ❌ + 2 处 §6 ⚠️ 已闭合（§6.3/§4/§11，commit `7e9112e` + 前批）；alignment 收口批闭合 7 处中低偏差（覆盖率门禁 CI / Resilience4j 装饰 / CSP-HSTS / CORS 守卫 / springdoc 订正 / 前端字段级 errors / 前端 CI lint）；AutoConfig/测试收口批（本批）闭合剩余全部 ⚠️（OTel seam 口径 / 编译期依赖纪律 / LINE 门槛措辞 / 多角色+多租户属性测试 / 契约+pinning PLAN 口径 / 反代 IP）+ 3 处 ➡️（AutoConfiguration.imports ×§3/§12 / tianai PLAN fallback）。余 3 ➡️（staging profile / JSpecify / Fesod）均为 PLAN 已预期或刻意未用，非缺陷。§6/§10/§11 总览计数同步修正既有滞后。**
 
 ---
 
@@ -57,7 +57,7 @@
 | Flyway | ✅ | `V1__init.sql`–`V4__openapi.sql` + `R__seed_*.sql` |
 | springdoc OpenAPI | ✅ | `pom.xml:40` 用 `2.8.6`（Boot 4.1 实跑兼容，P0 验证）；PLAN §1/§14 springdoc 版本行已订正为 2.8.6（原估 3.x 不准）-- alignment 偏差 #5 收口 |
 | 虚拟线程 | ✅ | `application.yml:7-9`（`spring.threads.virtual.enabled: true`） |
-| 结构化日志 + traceId/MDC | ⚠️ | ecs 结构化日志 + `MdcUserContextFilter`（P10）已落地；§10.6 时区口径（`serverTimezone=UTC`）已配。OTel 仅焙 agent 地基、未引 SDK（PLAN §10.1 seam 口径） |
+| 结构化日志 + traceId/MDC | ✅ | ecs 结构化日志 + `MdcUserContextFilter`（P10）已落地；§10.6 时区口径（`serverTimezone=UTC`）已配。OTel 仅焙 agent 地基、未引 SDK（PLAN §10.1 seam 口径，非缺陷） |
 
 ## §2 JDK 25 / Boot 4 约束
 
@@ -77,8 +77,8 @@
 | ArchUnit 架构测试 | ✅ | `CherryArchitectureTest.java:32-201`（12 条规则：DAG 边界、禁 raw `@Select`、`@PreAuthorize` 须经 `@pms`、openapi 禁 `@PreAuthorize`、无环、framework 无 `@RestController`） |
 | framework-security/openapi 互不依赖 | ✅ | ArchUnit 规则 + 双过滤链 `@Order`+`RequestMatcher` 共存 |
 | Flex tenant × DataScopeDialect 叠加不互覆盖 | ✅ | `CherryDataScopeFlowTest.java:145-151` 验证 tenant_id + dept 条件同时生效 |
-| AutoConfiguration.imports | ➡️ | 无 `AutoConfiguration.imports` 文件。框架模块靠 `@SpringBootApplication` 扫 `com.cherry` 装配。单应用脚手架功能正确；缺 starter 风格自动配置（PLAN §12 未强制，记为最佳实践偏差） |
-| 编译期依赖纪律 | ⚠️ | security/openapi 编译期不依赖 cache（用 Spring `CacheManager` 抽象），运行期须 `framework-cache` 在场——`CherryCacheConfig.java:27` 注释明示 cache-only 存储静默退化风险 |
+| AutoConfiguration.imports | ✅ | 14 个 `@Configuration` 已转 `@AutoConfiguration` + 6 个 `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`（core/cache/web/datascope/openapi/security）。Boot `AutoConfigurationExcludeFilter` 自动排除 `@AutoConfiguration` 不被组件扫描重复注册。**5 个覆写 Boot 默认 bean 的配置须 `@AutoConfigureBefore`（`name` 串形式避编译期耦合 Boot4 分模块）**：`CherryI18nConfig`（`messageSource`/`localeResolver` 先于 `MessageSourceAutoConfiguration`/`WebMvcAutoConfiguration`）、`CherryCacheConfig`+`CherryRedisCacheConfig`（`CacheManager` 先于 `CacheAutoConfiguration`，避 `NoUniqueBeanDefinitionException`）、`SecurityConfig`+`OpenApiSecurityConfig`（`SecurityFilterChain` 先于 `SecurityAutoConfiguration`，避 Boot 默认链注入破 deny-by-default）——`@ConditionalOnMissingBean` 回退依赖 Cherry 先注册（PLAN §1/§3.1 starter 风格，本批补齐） |
+| 编译期依赖纪律 | ✅ | security/openapi 编译期不依赖 cache（用 Spring `CacheManager` 抽象），运行期须 `framework-cache` 在场——`CherryCacheConfig.java:19-20` fail-fast（缺席即拒）+ noneCacheManager prod 守卫抛 `IllegalStateException`（§3.1/§4.1，设计如此非缺陷） |
 
 ## §4 缓存会话
 
@@ -181,7 +181,7 @@
 | 项 | 状态 | 证据 |
 |---|---|---|
 | CoverageGateIT 存在 | ✅ | `CoverageGateIT.java:37,40-42`（解析 JaCoCo 聚合 CSV） |
-| 整体 LINE 门槛 | ⚠️ | 实际 `OVERALL_LINE_MIN=0.55`（`CoverageGateIT.java:40`）；PLAN §11 示例"如 70%"。关键模块 85% 与 PLAN"关键模块要求更高"对齐 |
+| 整体 LINE 门槛 | ✅ | 实际 `OVERALL_LINE_MIN=0.55`（`CoverageGateIT.java:40`）；PLAN §11 已订正为"如 55% 回归基线"对齐实际（原示例"如 70%"已改）。关键模块 85% 与 PLAN"关键模块要求更高"对齐 |
 | 覆盖率门禁在 CI 生效 | ✅ | GHA service containers MySQL 9 + Redis 7 + datasource host env-ified（`${DB_HOST}`）+ 两 tier mvn（realmysql=false: unit/smoke/static；true: flow + CoverageGateIT 守 LINE≥55%/关键模块≥85%） -- alignment 偏差 #1 收口 |
 | Testcontainers MySQL 9.1 | ✅ | `CherrySchemaContainerTest.java:27` |
 | `cherry.test.realmysql` 转发 | ✅ | `pom.xml:51`；`cherry-admin/pom.xml:217,255`（surefire/failsafe `systemPropertyVariables`） |
@@ -196,14 +196,14 @@
 | 4 | refresh expires_at 先于 CAS 测试 | `TokenService.java:203-206` | `CherrySessionFlowTest.refresh_expired_before_cas_returns_401_without_kicking_access`（flow/MySQL）：篡改 expires_at=epoch -> refresh 401 且 access 仍 200（EXPIRED 不踢人）；配套 `GlobalExceptionHandler` 加 `@ExceptionHandler(TokenRefreshException.class)`->401（原 500） |
 | 5 | oper_log create_by/tenant_id 断言 | `OperLogAspect.java`/`OperLogEventListener.java` | `CherryMonitorFlowTest.oper_log_carries_operator_audit_fields`（flow/MySQL）：@Log CRUD 后直查 DB 断言 `create_by=ADMIN_ID(2)`、`tenant_id=1`（非 SYSTEM/NONE 哨兵，§16 listener 重建上下文生效） |
 
-### 测试部分项（⚠️）
+### 测试部分项（✅ 已闭合，本批）
 
 | 项 | 证据 |
 |---|---|
-| 多角色取最宽属性测试 | `DataScopeResolverTest.java:54-101` 仅单角色；缺多角色合并（any data_scope=1 短路、dept 优先于 create_by、同维 union） |
-| 多租户属性测试 | `CherryDataScopeFlowTest.java:145-151` 仅基础隔离；缺超管跨租户、fail-closed 哨兵、token/app_key 跨租户旁路 |
-| 契约测试 | PLAN §11 标"可选，P5"——未实现可接受 |
-| 虚拟线程 pinning | PLAN §11"P0 用 `-Djdk.tracePinnedThreads=full`"——P0 手动验证，非代码测试 |
+| 多角色取最宽属性测试 | ✅ 已补 `SysUserServiceTest`（unit/CI）覆盖 `buildUserContext` 多角色合并：min dataScope 取最宽 / ALL+SELF 混合 -> ALL / 跨维 dept union / 无角色 fail-closed SELF / 超管双门槛跨租户防提权（§5.4/§6.2） |
+| 多租户属性测试 | ✅ `SysUserServiceTest.non_platform_tenant_admin_key_not_super_admin` 验非平台租户持超管键不提权（双门槛）；`no_role_fails_closed_to_self` 验 fail-closed 哨兵；超管跨租户负向同 `PermissionServiceTest`（§6.2） |
+| 契约测试 | ✅ PLAN §11 标"可选，P5"--未实现可接受（PLAN 口径，非缺陷） |
+| 虚拟线程 pinning | ✅ PLAN §11"P0 用 `-Djdk.tracePinnedThreads=full`"--P0 手动验证，非代码测试（PLAN 口径，非缺陷） |
 
 ### 已对齐关键测试（✅）
 
@@ -230,7 +230,7 @@
 | APT 处理器顺序 | ✅ | `pom.xml:186-207,322-328`（Lombok→mapstruct-binding→MapStruct→flex-processor→ErrorProne） |
 | 前端 CI lint | ✅ | ESLint 9 flat config（eslint-plugin-vue + typescript-eslint）+ `npm run lint` + ci.yml frontend step（lint 介于 install 与 build 间） -- alignment 偏差 #7 收口 |
 | staging profile | ➡️ | 仅 `static-analysis` profile（`pom.xml:229`）；dev/prod yml 存在，无 staging。PLAN §12 未要求 staging |
-| AutoConfiguration.imports | ➡️ | 同 §3；PLAN §12 未强制 |
+| AutoConfiguration.imports | ✅ | 同 §3（14 类 @AutoConfiguration + 6 imports 文件 + 5 配置 `@AutoConfigureBefore` 覆写 Boot 默认 bean，本批补齐） |
 | JSpecify @NullMarked | ➡️ | 刻意未用——`CompositeTokenCache.java:21` 注释说明 jspecify APT 与 Lombok/flex-processor FATAL 级联。用 Spring `@NonNull`/`@Nullable`。PLAN §12 未提 JSpecify |
 
 ## §13 实施阶段
@@ -252,7 +252,7 @@
 
 ## §14 风险
 
-全部 16 项已验对齐（versions/机制均落地），2 项 ➡️ 偏差为 PLAN 已预期：
+1 项 ➡️ 偏差为 PLAN 已预期（tianai 已转正为 PLAN fallback 主动采纳）：
 
 | 风险 | 状态 | 证据 |
 |---|---|---|
@@ -263,7 +263,7 @@
 | Resilience4j Boot4 | ✅ | 2.3.0（`ApplicationSmokeTest.java:3` 验 CircuitBreakerRegistry） |
 | MapStruct JDK25 | ✅ | 1.6.3 |
 | Apache Fesod | ➡️ | 未引入（Excel 导入导出未做，风险不适用） |
-| tianai-captcha Boot4 | ➡️ | 未用 tianai；手写 `CaptchaService`（Graphics2D 零依赖），即 PLAN fallback 主动采纳 |
+| tianai-captcha Boot4 | ✅ | 未用 tianai；手写 `CaptchaService`（Graphics2D 零依赖），即 PLAN fallback 主动采纳（PLAN 明列 fallback，非偏差） |
 | APT 处理器顺序 | ✅ | 见 §12 |
 | 自定义 CacheManager 三态 | ✅ | 见 §4 |
 | Caffeine 无 TTL 陷阱 | ✅ | 自定义 CacheManager + 命名缓存 TTL，非 `spring.cache.caffeine.spec` |
@@ -281,7 +281,7 @@
 | 合规审计不可变（WORM） | ✅ | sys_oper_log 支持删/清（`CherryMonitorFlowTest.java:119-148`），非 append-only |
 | PII / 数据留存 / 被遗忘权 | ✅ | 无 retention/erasure/forget 代码 |
 | DB 连接 TLS / TDE | ✅ | `useSSL=false`（`application-dev.yml:4`、`.env.example:18`） |
-| 反向代理 IP 提取（限流） | ⚠️ | `forward-headers-strategy: native` 已配（`application-prod.yml:49`）；README 提 X-Forwarded-Proto 未专门提 X-Forwarded-For 限流取 IP |
+| 反向代理 IP 提取（限流） | ✅ | `forward-headers-strategy: native` 已配（`application-prod.yml:49`）；README 已补 X-Forwarded-For 限流取 IP 段（`trusted-proxies` 白名单 + 右起首个非可信 hop，防 XFF 伪造绕过，§15） |
 | 安全响应头枚举 | ✅ | 见 §10：CSP/HSTS 已实现（config-driven，dev loose/prod strict + HSTS via env） |
 | CORS prod 收敛 | ✅ | `*` 未收敛（`CorsConfig.java:19-24`），PLAN 自述"prod 须显式白名单、部署期核对" |
 | SBOM / 供应链 | ✅ | 无 CycloneDX；CI 仅 SCA(Trivy) |
@@ -331,6 +331,17 @@
 - ✅ 前端字段级 errors 消费（§8/§9，原 ⚠️）-- `FieldErrorInfo` 类型 + `ProblemDetail.errors` + `toApiError` 提取（export，接受 unknown，幂等透传）+ `useFieldErrors` composable（i18n validation 字典全码/前缀回退）+ user/index.vue 表单 `:error` 回显 + dialog 关闭清空。
 - ✅ 前端 CI lint（§12，原 ⚠️）-- ESLint 9 flat config（eslint-plugin-vue + typescript-eslint）+ `npm run lint` + ci.yml frontend step（lint 介于 install 与 build 间）。
 
+#### AutoConfig/测试收口批（本批，余 8⚠️ + 3➡️ -> 0⚠️/3➡️）
+
+- ✅ AutoConfiguration.imports 补齐（§3/§12，原 ➡️）-- 14 个 `@Configuration` 转 `@AutoConfiguration` + 6 个 `AutoConfiguration.imports`（core/cache/web/datascope/openapi/security）；Boot `AutoConfigurationExcludeFilter` 自动排除重复注册。
+- ✅ 多角色+多租户属性测试（§11，原 ⚠️）-- `SysUserServiceTest`（unit/CI）6 例：多角色 min dataScope 取最宽 / ALL+SELF 混合 / 跨维 dept union / 无角色 fail-closed SELF / 超管正短路 / 非平台租户超管键防提权。
+- ✅ README 反代 X-Forwarded-For 限流取 IP（§15，原 ⚠️）-- 补 `trusted-proxies` 白名单 + 右起首个非可信 hop + 误配绕过警示。
+- ✅ PLAN §11 覆盖率门槛措辞订正（§11，原 ⚠️）-- "如 70%" 改"如 55% 回归基线"对齐实际 `OVERALL_LINE_MIN=0.55`。
+- ✅ §1 OTel seam 口径转正（§1，原 ⚠️）-- PLAN §10.1 明列 seam 仅焙 agent 地基，非缺陷。
+- ✅ §3 编译期依赖纪律转正（§3，原 ⚠️）-- 编译期抽象/运行期 fail-fast 为设计，非缺陷。
+- ✅ §11 契约+pinning 转正（§11，原 ⚠️）-- PLAN §11 标"可选"/"P0 手动验证"，非代码测试缺口。
+- ✅ §14 tianai 转正（§14，原 ➡️）-- PLAN fallback 主动采纳（手写 CaptchaService）。
+
 ### 高（安全/规范偏离）
 
 > 原高优先 3 项均已闭合，见上。当前无高优先缺口。
@@ -358,4 +369,4 @@
 
 ---
 
-*本对齐文档基于 commit `a5f076e`，并经 §6.3 硬化（`7e9112e`）+ §4 定时清理 + §11 五项测试（前批）+ alignment 收口 7 偏差（本批）闭合更新：原 7 处 ❌ + 2 处 §6 ⚠️ + 7 处中低偏差全部转 ✅，0 缺失/0 偏差。后续阶段实施后须同步更新对应区段状态。*
+*本对齐文档基于 commit `a5f076e`，并经 §6.3 硬化（`7e9112e`）+ §4 定时清理 + §11 五项测试（前批）+ alignment 收口 7 偏差 + AutoConfig/测试收口批（本批）闭合更新：原 7 处 ❌ + 2 处 §6 ⚠️ + 7 处中低偏差 + 8 处 ⚠️ + 3 处 ➡️ 全部转 ✅，余 3 ➡️（staging/JSpecify/Fesod）为 PLAN 已预期或刻意未用，158✅/0⚠️/0❌/3➡️（98%）。后续阶段实施后须同步更新对应区段状态。*

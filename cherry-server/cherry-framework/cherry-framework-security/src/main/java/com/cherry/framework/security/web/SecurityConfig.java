@@ -5,7 +5,8 @@ import com.cherry.framework.core.ratelimit.RateLimiter;
 import com.cherry.framework.security.CherrySecurityProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.autoconfigure.AutoConfigureBefore;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.core.Ordered;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -28,7 +29,8 @@ import org.springframework.security.web.access.intercept.AuthorizationFilter;
  * <p>无状态：CSRF disable（Bearer；refresh cookie 以 SameSite=STRICT 缓解 CSRF，P2b 再硬化）、STATELESS。
  * 超管短路（§6.2）属授权层、P2b @PreAuthorize 落地；P2a 内网链仅 authenticated。
  */
-@Configuration
+@AutoConfigureBefore(name = "org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration")
+@AutoConfiguration
 @EnableWebSecurity
 @EnableMethodSecurity
 @EnableConfigurationProperties(CherrySecurityProperties.class)

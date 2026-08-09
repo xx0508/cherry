@@ -7,7 +7,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.cache.Cache;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -34,7 +34,7 @@ import tools.jackson.databind.json.JsonMapper;
  * </ul>
  * （分布式限流 LettuceBasedProxyManager+RedisBucketRateLimiter 归 {@code CherryRateLimitRedisConfiguration}。）
  */
-@Configuration
+@AutoConfiguration
 @ConditionalOnClass(RedisTemplate.class)
 @ConditionalOnProperty(name = "spring.cache.type", havingValue = "redis")
 public class CherryRedisConfiguration {

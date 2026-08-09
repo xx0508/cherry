@@ -3,7 +3,7 @@ package com.cherry.framework.core.config;
 import com.cherry.framework.core.async.ContextCopyTaskDecorator;
 import org.springframework.boot.task.SimpleAsyncTaskExecutorCustomizer;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.scheduling.annotation.EnableAsync;
 
 /**
@@ -15,7 +15,7 @@ import org.springframework.scheduling.annotation.EnableAsync;
  * listener 异步落库（best-effort，§3 framework-log）。listener 不依赖隐式传播、从事件自携带上下文重建
  * （{@code runAsTenant}+{@code UserContextHolder}，§16）；装饰器传播为兜底、被事件上下文覆盖。
  */
-@Configuration
+@AutoConfiguration
 @EnableAsync
 public class AsyncConfig {
 

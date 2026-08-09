@@ -12,7 +12,7 @@ import com.cherry.framework.core.tenant.TenantGuardInsertListener;
 import com.mybatisflex.core.FlexGlobalConfig;
 import com.mybatisflex.core.tenant.TenantManager;
 import com.mybatisflex.spring.boot.MyBatisFlexCustomizer;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 
 /**
  * MyBatis-Flex 定制（P0 -> core，§3.3/§5.1）：
@@ -26,7 +26,7 @@ import org.springframework.context.annotation.Configuration;
  * 不调 globalConfig.setTenantColumn：逐实体依赖 @Column(tenantId=true) 标记，
  * 避免共享表（sys_dict_type/sys_config extends BaseEntity 无 tenant_id）被误加 WHERE tenant_id 导致 SQL 错（§3.3）。
  */
-@Configuration
+@AutoConfiguration
 public class MyBatisFlexConfig implements MyBatisFlexCustomizer {
 
     private final CurrentUserProvider currentUserProvider;

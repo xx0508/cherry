@@ -2,7 +2,7 @@ package com.cherry.framework.web;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -21,7 +21,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
  * <p>提供 {@link CorsConfigurationSource} 供 Spring Security {@code http.cors(withDefaults())} 在过滤器链
  * 处理 CORS 预检（security 链先于 DispatcherServlet；未接入则跨源 OPTIONS 预检被 authenticated 拦 401）。
  */
-@Configuration
+@AutoConfiguration
 public class CorsConfig {
 
     @Bean

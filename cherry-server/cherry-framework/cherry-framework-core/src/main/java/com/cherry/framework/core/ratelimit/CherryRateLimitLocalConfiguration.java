@@ -2,7 +2,7 @@ package com.cherry.framework.core.ratelimit;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 
 /**
  * 单机限流装配（§4.1/§6.3）：caffeine（默认 matchIfMissing）+ none 模式共用 {@link LocalBucketRateLimiter}。
@@ -16,7 +16,7 @@ import org.springframework.context.annotation.Configuration;
  * <p>两个 {@code @Bean} 方法返同实现但按 {@code spring.cache.type} 确定性二选一（caffeine matchIfMissing 含默认场景、
  * none 显式）；不能用单一 {@code @ConditionalOnProperty} 覆盖两者（{@code havingValue} 仅取一值）。
  */
-@Configuration
+@AutoConfiguration
 public class CherryRateLimitLocalConfiguration {
 
     @Bean

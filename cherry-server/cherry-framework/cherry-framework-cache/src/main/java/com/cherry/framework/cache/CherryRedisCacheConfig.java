@@ -8,7 +8,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.autoconfigure.AutoConfigureBefore;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.util.Assert;
 
@@ -28,7 +29,8 @@ import java.util.List;
  * 缺则注入失败 NoSuchBeanDefinition）；(b) framework-security 提供 {@code authTokenCache} bean（CompositeTokenCache）；
  * 后者经 {@code Assert.notNull} 显式断言（间接保护变显式，§4.1）。
  */
-@Configuration
+@AutoConfigureBefore(name = "org.springframework.boot.cache.autoconfigure.CacheAutoConfiguration")
+@AutoConfiguration
 @ConditionalOnClass(RedisConnectionFactory.class)
 @ConditionalOnProperty(name = "spring.cache.type", havingValue = "redis")
 public class CherryRedisCacheConfig {

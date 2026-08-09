@@ -1,0 +1,3 @@
+com.cherry.framework.web.CorsConfig
+com.cherry.framework.web.CherryI18nConfig
+com.cherry.framework.web.crypto.CryptoConfig

@@ -177,6 +177,7 @@ docker compose down -v          # 停并删卷（清库，慎用）
 - **dev / 单实例 docker-compose**：Caffeine 即可，所有"立即失效"承诺成立（L1 TTL 5s 收敛 + DB 查）。
 - **prod / 多实例**：须 Redis（L2 共享）：撤销即时性（删 L2 key）、nonce 防重放、幂等键跨实例正确性。见 [ADR-0005](docs/adr/0005-l1-caffeine-l2-redis-cache.md)。
 - prod 终止 TLS：nginx listen 443 ssl + 证书；后端 `forward-headers-strategy: native`（已配）透传 `X-Forwarded-Proto` 使 refresh cookie `Secure` 生效。
+- **反代后限流取客户端 IP**（§15）：`RateLimitFilter` 默认忽略 `X-Forwarded-For`、用 TCP `remoteAddr`（不可伪造，直连部署即此态，轮换 XFF 无法绕过限流）。反代后须显式配 `cherry.security.rate-limit.trusted-proxies`（仅信这些代理 IP / loopback 自动可信），采信 XFF 并取**右起首个非可信 hop** 为真实客户端 IP；多级代理全可信时退回 `remoteAddr`。误配（把公网 IP 列为可信代理）会致限流被 XFF 伪造绕过，部署须按实际反代拓扑收敛此白名单。
 
 ### 6. 可观测性（指标 / 链路 / 日志）
 

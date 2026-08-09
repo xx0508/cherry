@@ -1,0 +1,2 @@
+com.cherry.framework.cache.CherryCacheConfig
+com.cherry.framework.cache.CherryRedisCacheConfig

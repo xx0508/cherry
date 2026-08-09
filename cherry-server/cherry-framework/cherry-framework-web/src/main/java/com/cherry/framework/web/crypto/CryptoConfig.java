@@ -4,7 +4,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 
 /**
  * 业务报文加密装配（P9 §7）。
@@ -16,7 +16,7 @@ import org.springframework.context.annotation.Configuration;
  * DispatcherServlet 之前。security 401/403 短路（不调 {@code chain.doFilter}）-> 本 filter 不运行 -> 401/403
  * 明文 ProblemDetail（§7）；业务响应经 DispatcherServlet -> 正常加密。
  */
-@Configuration
+@AutoConfiguration
 @ConditionalOnProperty(prefix = "cherry.crypto", name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(CryptoProperties.class)
 public class CryptoConfig {

@@ -3,7 +3,7 @@ package com.cherry.framework.security.login;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.cache.CacheManager;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 
 /**
  * 登录失败计数器装配（§6.3）：按 {@code spring.cache.type} 确定性分叉，避免 @ConditionalOnMissingBean
@@ -16,7 +16,7 @@ import org.springframework.context.annotation.Configuration;
  *       （{@code @ConditionalOnProperty(havingValue="redis")}），此处不注册。</li>
  * </ul>
  */
-@Configuration
+@AutoConfiguration
 public class CherrySecurityLoginConfiguration {
 
     @Bean

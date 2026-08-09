@@ -8,7 +8,8 @@ import org.springframework.cache.CacheManager;
 import org.springframework.cache.caffeine.CaffeineCacheManager;
 import org.springframework.cache.support.NoOpCacheManager;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.autoconfigure.AutoConfigureBefore;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 
@@ -39,7 +40,8 @@ import java.util.List;
  * 命中复检 expiresAt>now（§4.1 TTL 不变量、validateToken 侧）；Invalid 空值同 2h（maximumSize 有界、
  * redis 模式 L2 30s/L1 5s，{@link CherryRedisCacheManager}）。
  */
-@Configuration
+@AutoConfigureBefore(name = "org.springframework.boot.cache.autoconfigure.CacheAutoConfiguration")
+@AutoConfiguration
 public class CherryCacheConfig {
 
     /** 单实例 caffeine 各缓存条目上限（防无界增长；L1 影子缓存 5s 亦同，§4.1 maximumSize/Weight） */

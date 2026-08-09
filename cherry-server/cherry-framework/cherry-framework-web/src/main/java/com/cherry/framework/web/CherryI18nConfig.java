@@ -2,7 +2,8 @@ package com.cherry.framework.web;
 
 import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.autoconfigure.AutoConfigureBefore;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.web.servlet.LocaleResolver;
 import org.springframework.web.servlet.i18n.AcceptHeaderLocaleResolver;
@@ -21,7 +22,11 @@ import java.util.Locale;
  * <p>{@link LocaleResolver}：{@link AcceptHeaderLocaleResolver}（Boot MVC 默认策略），支持 en/zh-CN，
  * 默认 zh-CN（无 Accept-Language 头或无匹配时）。locale 经 {@code LocaleContextHolder} 供 handler 取用。
  */
-@Configuration
+@AutoConfigureBefore(name = {
+    "org.springframework.boot.autoconfigure.context.MessageSourceAutoConfiguration",
+    "org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration"
+})
+@AutoConfiguration
 public class CherryI18nConfig {
 
     @Bean
