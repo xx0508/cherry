@@ -158,6 +158,25 @@ docker compose down             # 停并删容器（保留卷数据）
 docker compose down -v          # 停并删卷（清库，慎用）
 ```
 
+### 2.1 镜像（GHCR 预构建，可选）
+
+`docker compose up --build` 从源码构建。若已 CI 构建好 GHCR 镜像，可直接拉取免本地 JDK/Node 工具链（main push 后 `image` job 产物）：
+
+```bash
+# 拉取（latest 或可追溯的 sha-<7位> tag）
+docker pull ghcr.io/<owner>/cherry-admin:latest
+docker pull ghcr.io/<owner>/cherry-web:latest
+
+# 用预构建镜像起：compose override 覆盖 build ->
+#   compose.cherry-admin.image: ghcr.io/<owner>/cherry-admin:latest
+#   compose.cherry-web.image:    ghcr.io/<owner>/cherry-web:latest
+docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d
+```
+
+> 私有仓须先 `echo <GITHUB_PAT> | docker login ghcr.io -u <user> --password-stdin`（PAT 须 `read:packages`）。`docker-compose.ghcr.yml` override 不入仓（部署侧自维护）。
+>
+> **实跑状态**：本机无 Docker 运行环境，`docker compose up` 端到端实跑未在本机执行；CI `image` job（run `31323647058`，commit `d554bad`）✅ success 已验 Dockerfile 多阶段构建 + GHCR 双 tag 推送在干净 runner 上通过。
+
 ### 3. 数据库迁移（Flyway）
 
 - 版本化迁移 `V1__init` / `V2__session` / `V3__log` / `V4__openapi` / `V5__openapi_deprecation`；可重复迁移 `R__seed_*`（菜单/字典/角色）。
@@ -210,5 +229,5 @@ PLAN §13 定位可观测性为**可选 seam**（"仅焙地基"），脚手架�
 - **backend**：`./mvnw -B verify`（Testcontainers MySQL 9.x + JaCoCo 门槛）+ 静态分析 profile（Spotless/Checkstyle/SpotBugs/ErrorProne + ArchUnit）。
 - **frontend**：`npm ci` + `npm run build`（vue-tsc + vite build）。
 - **SCA**：Trivy 扫镜像/依赖，高危 fail。
-- **image**：多阶段 Dockerfile 构建，push GHCR（main 分支 tag）。
+- **image**：多阶段 Dockerfile 构建，push GHCR（**仅 main push 触发**，`needs: [backend, frontend]` 全绿后）。双 tag：`ghcr.io/<owner>/cherry[-admin|-web]:latest` + `:sha-<7位>`（可追溯构建 commit）。`cherry-admin` = `eclipse-temurin:25-jdk` 构建 / `25-jre` 运行、非 root；`cherry-web` = `node:22-alpine` 构建 / `nginx:alpine` 托管。BuildKit `--mount=type=cache` 复用 `~/.m2`。**实跑验证**：CI run `31323647058`（commit `d554bad`）image job ✅ success、双镜像已推 GHCR。
 - **prod-check**：`SeedPasswordGuardTest`（种子哈希 -> 拒启）。
