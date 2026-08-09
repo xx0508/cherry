@@ -462,7 +462,8 @@ cherry-web/src/
 - `docker-compose.yml`：MySQL + Redis（可选）+ cherry-admin app + **nginx 反代**（统一对外端口、`/`->前端静态、`/api`->admin，使前后端同源--§9 `SameSite=Lax` refresh cookie 依赖同源；不同端口=跨源、Lax 不带跨站 POST cookie、refresh 断；前端构建产物由 nginx 托管静态资源），**nginx 终止 TLS**：prod 终止 HTTPS（§9 `Secure` cookie 依赖），dev 经 mkcert/自签本地证书起 https 与 prod 同口径（或 dev profile 关 `Secure`、走 http），一键起。
 - `.env` 注入配置/密钥；`.env.example` 入库。
 - 不引入 K8s manifests/Helm（按既定选择）；但镜像按 12-factor 构建，将来可平滑上 K8s。
-- 默认账号 `admin/admin123` 仅 dev；**prod 启动检查硬化**：profile=prod 时若 `sys_user` 仍存**种子默认密码哈希**（与 `V1__init` 写入的 BCrypt 哈希逐字节比对；**非弱口令检测**--BCrypt 随机盐，改回 `admin123` 也不会命中同一哈希，仅捕获"从未改过种子"）即**拒启**（非"或文档提示"），强制首次改密后方可运行。
+- 默认账号 `admin/admin123` 仅 dev；**prod/staging 启动检查硬化**：profile=prod 或 staging 时若 `sys_user` 仍存**种子默认密码哈希**（与 `V1__init` 写入的 BCrypt 哈希逐字节比对；**非弱口令检测**--BCrypt 随机盐，改回 `admin123` 也不会命中同一哈希，仅捕获"从未改过种子"）即**拒启**（非"或文档提示"），强制首次改密后方可运行。
+- **staging profile**（pre-prod 预验，`application-staging.yml`）：prod 安全口径（env 驱动无默认/redis 缓存默认/swagger 关/ECS 结构化日志/prod CSP+HSTS+CORS 守卫 + 种子密码启动检查）+ dev 可观测口径（actuator health/info/metrics/prometheus 全暴露/show-details always/tracing 全采样 1.0）；差异：flyway `baseline-on-migrate=true`、HSTS/`refresh-cookie-secure` 缺省关适配 HTTP（非 TLS 终止的预发布环境）。PLAN §12 原未要求 staging，作为 §12.3 部署硬化增强（commit `1e66d3e`）主动补齐。
 
 ### 12.4 文档与 ADR
 - **ADR（架构决策记录）**：`docs/adr/` 下记录*架构级*选型与取舍（不透明 token 鉴权、显式数据范围、DB 事实源会话、加密延后、多租户（Flex 内置 tenant 隔离）等），便于团队溯源与演进；本 PLAN 即 ADR 集的纲领。**非 ADR**：缓存后端（Caffeine/Redis）、多实例撤销时效属*部署规范*，入 README。
@@ -490,7 +491,7 @@ cherry-web/src/
 >
 > **P3/P4 序列澄清**：P3 CRUD 查后改代码模式（`selectOneByQuery` 载入 -> `update/delete WHERE id`）P3 落地，但数据范围强制在 P4 `DataScopeDialect` 注册前为惰性--P3 未注册 dialect、`selectOneByQuery` 不注入 dept 条件、越权返回实体（非 null/404）；P4 注册 `forSelectByQuery` 后同一 `selectOneByQuery` 自动经 dialect 注入、越权->null->404 生效（查后改代码不改、dialect 透明接管）。故 P3 检查点只验“查后改代码模式 + 功能权限”，越权->404 留 P4（与 P4 检查点自洽）。
 >
-> **多实例验证边界**：§4.4 多实例撤销时效（kick/登出/refresh ≤5s 跨实例、删 L2 key 即时+L1 TTL 收敛）**P0~P8 不验证**--P8 docker-compose 单实例（单 app 容器）无跨实例场景；多实例 Redis 跨实例正确性**延后至部署期/多实例环境**（或可选 P8+ 多实例冒烟）。P0~P8 覆盖单实例全功能 + Redis 模式单实例下共享缓存路径，不覆盖多实例驱逐传播。
+> **多实例验证边界**：§4.4 多实例撤销时效（kick/登出/refresh ≤5s 跨实例、删 L2 key 即时+L1 TTL 收敛）**P0~P8 不验证**--P8 docker-compose 单实例（单 app 容器）无跨实例场景；多实例 Redis 跨实例正确性**延后至部署期/多实例环境**。**P8+ 多实例冒烟已补**（commit `2ef745c`）：`CherryMultiInstanceRevocationFlowTest`（flow/MySQL+Redis）两 `CompositeTokenCache` 实例共享 L2 RedisTemplate，验 evict 后他实例 L1 至 TTL(5s) 收敛（无 pub/sub 即时清、靠 L1 过期）+ 2s buffer 上界。P0~P8 覆盖单实例全功能 + Redis 模式单实例下共享缓存路径；多实例驱逐传播经该冒烟覆盖收敛上界（非生产级多实例压测）。
 
 > **CI 门禁相位**（§12.1 流水线按相位开启、非 P0 全开，避空门槛/无产物门阻断早期相位）：P0 基础流水线=build+unit test+静态分析(Spotless/Checkstyle/SpotBugs/ErrorProne+ArchUnit 骨架)+集成测试(Testcontainers)+JaCoCo 报告(**无门槛**)；P4 起 **JaCoCo 覆盖率门槛**生效(§13 P4 检查点)；P8 起 **SCA+镜像构建+部署**(全流水线)；前端 CI(P6)见 §12.1。**缺口补强**：(a) **SCA 时序**：SCA 延至 P8 则 P2-P7 引入依赖(Bucket4j/Redis/Caffeine)漏洞至 P8 才扫、滞后，宜自 P1/P2 deps 锁定即开 SCA job(不阻断、仅报告/告警)；(b) P0 检查点(`/actuator/health` UP)为本地运行期核验、非 CI 门(或以 `@SpringBootTest` 集成测试探 health 兜底)；(c) §12.3 prod 种子密码启动检查为运行期拒启、宜补 CI 测试(prod profile+种子哈希存在->拒启)覆盖。
 

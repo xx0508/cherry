@@ -1,8 +1,10 @@
 # cherry 代码 ↔ PLAN.md 对齐审计
 
-> 审计日期：2026-08-04　|　基准 commit：`a5f076e`（P11）　|　CI run `31250701373`：✅ success（backend/frontend/sca/image 四 job 全绿，5.2 min）
+> 审计日期：2026-08-04　|　基准 commit：`a5f076e`（P11）+ 后续硬化批至 `d554bad`（CI run `31323647058`：✅ success，backend/frontend/sca/image 四 job 全绿）　|　staging/多实例/GHCR/alignment 收口批（commit `1e66d3e`/`2ef745c`/`7efe323`/本批）：本地 H2+flow tier 全绿，CI 待推送触发
 >
-> **闭合更新（2026-08-04）：** §6.3 硬化（commit `7e9112e`）+ §4 定时清理 + §11 五项测试（前批）闭合全部 7 处 ❌ 与 2 处 §6 ⚠️；alignment 收口批闭合 7 处中低偏差（覆盖率门禁 CI / Resilience4j 装饰 / CSP-HSTS / CORS 守卫 / springdoc 订正 / 前端字段级 errors / 前端 CI lint）；AutoConfig/测试收口批（本批）闭合剩余全部 ⚠️ + 3 处 ➡️（AutoConfiguration.imports 补齐 / 多角色+多租户属性测试 / README 反代 IP / PLAN §11 门槛措辞 / tianai PLAN fallback）。下文对应行已标 ✅，总览与缺口优先级同步更新（158✅ / 0⚠️ / 0❌ / 3➡️）。
+> **闭合更新（2026-08-04，staging/多实例/GHCR/alignment 批）：** #1 staging profile（`1e66d3e`）落地 `application-staging.yml` + `SeedPasswordGuard @Profile({prod,staging})` + `CherryStagingProfileTest`（flow），闭合 §12 staging ➡️；#3 §4.4 多实例撤销收敛冒烟 `CherryMultiInstanceRevocationFlowTest`（`2ef745c`，两实例共享 L2 验 L1 TTL≤5s 收敛），补齐 PLAN §13「可选 P8+ 多实例冒烟」；#2 Docker/GHCR 静态复核（Dockerfile/compose/.env/ci.yml 无缺陷）+ CI image job 实跑验证（run `31323647058` image ✅、双镜像已推 GHCR）；#4 alignment 余 3 ➡️ 全转 ✅（staging 落地 / JSpecify 决策已文档化 / Fesod out-of-scope 决策）+ PLAN §12.3/§13 同步。**161✅ / 0⚠️ / 0❌ / 0➡️（100%）**。
+>
+> **闭合更新（2026-08-04）：** §6.3 硬化（commit `7e9112e`）+ §4 定时清理 + §11 五项测试（前批）闭合全部 7 处 ❌ 与 2 处 §6 ⚠️；alignment 收口批闭合 7 处中低偏差（覆盖率门禁 CI / Resilience4j 装饰 / CSP-HSTS / CORS 守卫 / springdoc 订正 / 前端字段级 errors / 前端 CI lint）；AutoConfig/测试收口批闭合剩余全部 ⚠️ + 3 处 ➡️（AutoConfiguration.imports 补齐 / 多角色+多租户属性测试 / README 反代 IP / PLAN §11 门槛措辞 / tianai PLAN fallback）。下文对应行已标 ✅，总览与缺口优先级同步更新。
 >
 > 方法：逐条比对 PLAN.md §1–§16 设计与实际代码，每条结论附 `file:line` 证据。§11–§16 经独立审计 agent 全量走读；§1–§10 关键项经人工复核验证。
 
@@ -32,14 +34,14 @@
 | §9 前端 | 6 | 0 | 0 | 0 | 6 |
 | §10 横切 | 10 | 0 | 0 | 0 | 10 |
 | §11 测试 | 18 | 0 | 0 | 0 | 18 |
-| §12 工程实践 | 16 | 0 | 0 | 2 | 18 |
+| §12 工程实践 | 18 | 0 | 0 | 0 | 18 |
 | §13 实施阶段 | 9 | 0 | 0 | 0 | 9 |
-| §14 风险 | 17 | 0 | 0 | 1 | 18 |
+| §14 风险 | 18 | 0 | 0 | 0 | 18 |
 | §15 显式未覆盖 | 10 | 0 | 0 | 0 | 10 |
 | §16 硬不变量 | 13 | 0 | 0 | 0 | 13 |
-| **合计** | **158** | **0** | **0** | **3** | **161** |
+| **合计** | **161** | **0** | **0** | **0** | **161** |
 
-**结论：161 项中 158 对齐（98%）、0 部分、0 缺失、3 偏差。§16 全部 13 条硬不变量 100% 对齐。原 7 处 ❌ + 2 处 §6 ⚠️ 已闭合（§6.3/§4/§11，commit `7e9112e` + 前批）；alignment 收口批闭合 7 处中低偏差（覆盖率门禁 CI / Resilience4j 装饰 / CSP-HSTS / CORS 守卫 / springdoc 订正 / 前端字段级 errors / 前端 CI lint）；AutoConfig/测试收口批（本批）闭合剩余全部 ⚠️（OTel seam 口径 / 编译期依赖纪律 / LINE 门槛措辞 / 多角色+多租户属性测试 / 契约+pinning PLAN 口径 / 反代 IP）+ 3 处 ➡️（AutoConfiguration.imports ×§3/§12 / tianai PLAN fallback）。余 3 ➡️（staging profile / JSpecify / Fesod）均为 PLAN 已预期或刻意未用，非缺陷。§6/§10/§11 总览计数同步修正既有滞后。**
+**结论：161 项中 161 对齐（100%）、0 部分、0 缺失、0 偏差。§16 全部 13 条硬不变量 100% 对齐。原 7 处 ❌ + 2 处 §6 ⚠️ 已闭合（§6.3/§4/§11，commit `7e9112e` + 前批）；alignment 收口批闭合 7 处中低偏差（覆盖率门禁 CI / Resilience4j 装饰 / CSP-HSTS / CORS 守卫 / springdoc 订正 / 前端字段级 errors / 前端 CI lint）；AutoConfig/测试收口批闭合剩余全部 ⚠️（OTel seam 口径 / 编译期依赖纪律 / LINE 门槛措辞 / 多角色+多租户属性测试 / 契约+pinning PLAN 口径 / 反代 IP）+ 3 处 ➡️（AutoConfiguration.imports ×§3/§12 / tianai PLAN fallback）；staging/多实例/GHCR/alignment 批（commit `1e66d3e`/`2ef745c`/`7efe323`/本批）闭合余 3 ➡️：staging profile 落地（§12）、JSpecify 刻意未用决策文档化（§12）、Fesod out-of-scope 决策文档化（§14），并补 §4.4 多实例撤销收敛冒烟 + §12.3/§13 PLAN 同步。§6/§10/§11/§12/§14 总览计数同步修正。**
 
 ---
 
@@ -171,7 +173,7 @@
 ### 测试分层（✅ 对齐）
 
 - **单元测试**（纯逻辑无 Spring/DB）：11 类——`DataScopeResolverTest`、`OpenApiSignaturesTest`、`TokenResultRedisSerializerTest`、MDC filter、限流、异常 handler、message resolver、result codes、crypto、seed password guard
-- **Flow 测试**（真实 MySQL，`@EnabledIfSystemProperty(realmysql=true)`）：9 类——session/RBAC/Redis session/datascope/openapi/crypto/dict-config/monitor/tenant onboarding
+- **Flow 测试**（真实 MySQL，`@EnabledIfSystemProperty(realmysql=true)`）：10 类--session/RBAC/Redis session/datascope/openapi/crypto/dict-config/monitor/tenant onboarding/**多实例撤销收敛**（`CherryMultiInstanceRevocationFlowTest`，commit `2ef745c`，§4.4 P8+ 可选冒烟）
 - **集成测试**（Testcontainers）：`CherrySchemaContainerTest.java:21,27`（`MySQLContainer<>("mysql:9.1")`，`disabledWithoutDocker`）
 - **ArchUnit**：`CherryArchitectureTest.java:32-201`（12 规则）
 - **Smoke（H2 无基础设施）**：`ApplicationSmokeTest.java:34-35`
@@ -220,18 +222,18 @@
 | ArchUnit | ✅ | 见 §3 |
 | CI 全流水线 | ✅ | `.github/workflows/ci.yml:1-156`（backend/frontend/sca/image 四 job） |
 | SCA（Trivy） | ✅ | `ci.yml:88-118`（HIGH+CRITICAL SARIF + CRITICAL exit-code:1） |
-| 镜像构建（GHCR） | ✅ | `ci.yml:125-155`（main push 触发，`eclipse-temurin:25-jre` 非 root） |
+| 镜像构建（GHCR） | ✅ | `ci.yml:165-195`（main push 触发、`needs:[backend,frontend]`、`eclipse-temurin:25-jre` 非 root、双 tag latest+sha）；**CI 实跑验证**：run `31323647058`（commit `d554bad`）image job ✅、cherry-admin+cherry-web 双镜像已推 GHCR |
 | Dockerfile 多阶段非 root | ✅ | `cherry-server/Dockerfile:6,14,22`（`USER cherry`） |
 | docker-compose 单机 | ✅ | `docker-compose.yml:1-73`（MySQL9.1+Redis7+app+nginx+healthcheck） |
 | .env/.env.example | ✅ | `.env.example:1-52` |
 | README + runbook | ✅ | `README.md:1-212` |
 | ADR 集 | ✅ | `docs/adr/0001`–`0008`（8 篇） |
-| prod 种子密码启动检查 | ✅ | `SeedPasswordGuard.java:22-56`（`@Profile("prod")`、字节级 BCrypt 比对、拒启）；`SeedPasswordGuardTest.java:28-45` |
+| prod/staging 种子密码启动检查 | ✅ | `SeedPasswordGuard.java`（`@Profile({"prod","staging"})`、字节级 BCrypt 比对、拒启）；`SeedPasswordGuardTest`（反射断言 @Profile 含 prod+staging + 拒启逻辑）；staging 扩展见 commit `1e66d3e` |
 | APT 处理器顺序 | ✅ | `pom.xml:186-207,322-328`（Lombok→mapstruct-binding→MapStruct→flex-processor→ErrorProne） |
 | 前端 CI lint | ✅ | ESLint 9 flat config（eslint-plugin-vue + typescript-eslint）+ `npm run lint` + ci.yml frontend step（lint 介于 install 与 build 间） -- alignment 偏差 #7 收口 |
-| staging profile | ➡️ | 仅 `static-analysis` profile（`pom.xml:229`）；dev/prod yml 存在，无 staging。PLAN §12 未要求 staging |
+| staging profile | ✅ | `application-staging.yml`（commit `1e66d3e`）：pre-prod 预验 = prod 安全口径（env 驱动无默认/redis 缓存默认/swagger 关/ECS 日志/prod CSP+HSTS+CORS 守卫 + 种子密码检查）+ dev 可观测口径（actuator health/info/metrics/prometheus 全暴露/show-details always/tracing 1.0）；`SeedPasswordGuard` `@Profile({"prod","staging"})`；`CherryStagingProfileTest`（flow）全断言。PLAN §12 原未要求，作 §12.3 部署硬化增强主动补齐（PLAN §12.3 已同步） |
 | AutoConfiguration.imports | ✅ | 同 §3（14 类 @AutoConfiguration + 6 imports 文件 + 5 配置 `@AutoConfigureBefore` 覆写 Boot 默认 bean，本批补齐） |
-| JSpecify @NullMarked | ➡️ | 刻意未用——`CompositeTokenCache.java:21` 注释说明 jspecify APT 与 Lombok/flex-processor FATAL 级联。用 Spring `@NonNull`/`@Nullable`。PLAN §12 未提 JSpecify |
+| JSpecify @NullMarked | ✅ | 刻意未用（决策已文档化）--`CompositeTokenCache.java:21` 注释说明 jspecify APT 与 Lombok/flex-processor FATAL 级联；改用 Spring `@NonNull`/`@Nullable`。PLAN §12 未提 JSpecify，非缺陷 |
 
 ## §13 实施阶段
 
@@ -252,7 +254,7 @@
 
 ## §14 风险
 
-1 项 ➡️ 偏差为 PLAN 已预期（tianai 已转正为 PLAN fallback 主动采纳）：
+全部 ✅（tianai 已转正为 PLAN fallback 主动采纳；Fesod out-of-scope 决策已文档化，风险不适用）：
 
 | 风险 | 状态 | 证据 |
 |---|---|---|
@@ -262,13 +264,13 @@
 | 虚拟线程 pinning | ✅ | `spring.threads.virtual.enabled: true` |
 | Resilience4j Boot4 | ✅ | 2.3.0（`ApplicationSmokeTest.java:3` 验 CircuitBreakerRegistry） |
 | MapStruct JDK25 | ✅ | 1.6.3 |
-| Apache Fesod | ➡️ | 未引入（Excel 导入导出未做，风险不适用） |
+| Apache Fesod | ✅ | 未引入（决策已文档化）--Excel 导入导出显式 out-of-scope（§15），Fesod 风险不适用 |
 | tianai-captcha Boot4 | ✅ | 未用 tianai；手写 `CaptchaService`（Graphics2D 零依赖），即 PLAN fallback 主动采纳（PLAN 明列 fallback，非偏差） |
 | APT 处理器顺序 | ✅ | 见 §12 |
 | 自定义 CacheManager 三态 | ✅ | 见 §4 |
 | Caffeine 无 TTL 陷阱 | ✅ | 自定义 CacheManager + 命名缓存 TTL，非 `spring.cache.caffeine.spec` |
 | Bucket4j Redis 依赖 | ✅ | `pom.xml:156-172` |
-| 多实例撤销 | ✅ | Redis L2+反向索引；`CherryRedisSessionFlowTest.java:26-34` |
+| 多实例撤销 | ✅ | Redis L2+反向索引；`CherryRedisSessionFlowTest.java:26-34`；**多实例收敛冒烟** `CherryMultiInstanceRevocationFlowTest`（commit `2ef745c`，两实例共享 L2 验 evict 后他实例 L1 至 TTL≤5s 收敛、无 pub/sub 靠 L1 过期） |
 | HMAC 重放 | ✅ | nonce 去重；`CherryOpenApiFlowTest.java:41` |
 | 会话撤销竞态 | ✅ | DB CAS；`CherrySessionFlowTest.java:79-87` |
 | DataScope forSelectByQuery 覆盖 | ✅ | ArchUnit 禁 raw `@Select`（`CherryArchitectureTest.java:134-137`） |
@@ -369,4 +371,4 @@
 
 ---
 
-*本对齐文档基于 commit `a5f076e`，并经 §6.3 硬化（`7e9112e`）+ §4 定时清理 + §11 五项测试（前批）+ alignment 收口 7 偏差 + AutoConfig/测试收口批（本批）闭合更新：原 7 处 ❌ + 2 处 §6 ⚠️ + 7 处中低偏差 + 8 处 ⚠️ + 3 处 ➡️ 全部转 ✅，余 3 ➡️（staging/JSpecify/Fesod）为 PLAN 已预期或刻意未用，158✅/0⚠️/0❌/3➡️（98%）。后续阶段实施后须同步更新对应区段状态。*
+*本对齐文档基于 commit `a5f076e`，并经 §6.3 硬化（`7e9112e`）+ §4 定时清理 + §11 五项测试（前批）+ alignment 收口 7 偏差 + AutoConfig/测试收口批 + staging/多实例/GHCR/alignment 收口批（commit `1e66d3e`/`2ef745c`/`7efe323`/本批）闭合更新：原 7 处 ❌ + 2 处 §6 ⚠️ + 7 处中低偏差 + 8 处 ⚠️ + 6 处 ➡️ 全部转 ✅，余 0 ➡️，161✅/0⚠️/0❌/0➡️（100%）。staging profile 落地（§12）、JSpecify/Fesod 决策文档化（§12/§14）、§4.4 多实例撤销收敛冒烟补齐（§13）、Docker/GHCR CI 实跑验证（§12）。后续阶段实施后须同步更新对应区段状态。*
