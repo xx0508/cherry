@@ -55,7 +55,7 @@ class CherryCryptoFlowTest {
     CryptoService cryptoService;
 
     @Autowired
-    com.fasterxml.jackson.databind.ObjectMapper objectMapper;
+    tools.jackson.databind.json.JsonMapper objectMapper;
 
     private static KeyPair rsaKeyPair;
 

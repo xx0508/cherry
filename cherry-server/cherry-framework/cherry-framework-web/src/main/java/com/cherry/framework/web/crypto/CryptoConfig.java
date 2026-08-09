@@ -29,10 +29,11 @@ public class CryptoConfig {
         return new CryptoService(properties);
     }
 
-    @Bean
-    public DecryptRequestBodyAdvice decryptRequestBodyAdvice(CryptoService cryptoService) {
-        return new DecryptRequestBodyAdvice(cryptoService);
-    }
+    // DecryptRequestBodyAdvice 不在此 @Bean 注册：其为 @ControllerAdvice（@Component 立体类型），
+    // 经组件扫描装配 + @ConditionalOnProperty(cherry.crypto.enabled=true) 守护（仅加密启用时创建、
+    // 构造注入下方 cryptoService）。@ControllerAdvice 是 RequestMappingHandlerAdapter 发现
+    // RequestBodyAdvice 的唯一途径（initControllerAdviceCache 扫 @ControllerAdvice bean），故不能由
+    // @Bean 裸注册（裸 bean 不被扫描 -> beforeBodyRead 永不调用）；同名 @Bean 又与组件扫描冲突。
 
     @Bean
     public FilterRegistrationBean<CryptoResponseFilter> cryptoResponseFilterRegistration(CryptoService cryptoService) {
