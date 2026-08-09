@@ -65,6 +65,8 @@ DB_USERNAME=root DB_PASSWORD=<pwd> REDIS_PASSWORD=<pwd> ./mvnw -B -ntp spring-bo
 
 dev profile（`application-dev.yml`）默认 caffeine 缓存、MySQL `192.168.100.109`（按需改）、swagger-ui 开。redis 模式：`CHERRY_CACHE_TYPE=redis`。
 
+**staging profile**（`application-staging.yml`，pre-prod 预验，§12.3）：安全态势同 prod（env 驱动 + 种子密码启动检查 + swagger 关 + redis 缓存默认 + ECS 结构化日志 + prod 安全头/CORS 守卫），可观测性同 dev（actuator 暴露 `metrics`/`info` + health 详情 + tracing 全采样，内网 QA 排障、不经 nginx 公网）。与 prod 差异：flyway `baseline-on-migrate=true`（迭代容忍）、HSTS/refresh-cookie-secure 缺省关（适配 HTTP staging，env 可开）。启动：`SPRING_PROFILES_ACTIVE=staging` + 同 prod 的 env（`DB_URL`/`DB_USERNAME`/`DB_PASSWORD`/`REDIS_PASSWORD`/`APP_SECRET_AES_KEY_V1`/`CHERRY_CORS_ALLOWED_ORIGINS`）。
+
 **前端**（dev server，vite proxy 反代后端 8080）：
 
 ```bash
@@ -80,7 +82,7 @@ npm run build  # vue-tsc 类型检查 + vite build（产物 dist/，nginx 托管
 
 | 变量 | 说明 | 必填(prod) |
 |---|---|---|
-| `SPRING_PROFILES_ACTIVE` | `dev` / `prod` | ✓ |
+| `SPRING_PROFILES_ACTIVE` | `dev` / `staging` / `prod` | ✓(staging/prod) |
 | `DB_URL` | JDBC 连库 URL | ✓ |
 | `DB_USERNAME` / `DB_PASSWORD` | 库用户/密码 | ✓ |
 | `DB_ROOT_PASSWORD` | MySQL root（仅 compose 初始化 + healthcheck） | compose |
@@ -93,12 +95,12 @@ npm run build  # vue-tsc 类型检查 + vite build（产物 dist/，nginx 托管
 ## 默认账号与安全提示
 
 - **仅 dev**：种子账号 `admin / admin123`（tenant=1，V1__init.sql 写入 BCrypt 哈希）。
-- **prod 硬化**（§12.3）：profile=prod 启动时若 `sys_user` 仍存种子默认密码哈希（逐字节比对，**非**弱口令检测——BCrypt 随机盐，改回 `admin123` 也不会命中同一哈希，仅捕获"从未改过种子"）即**拒启**。强制首次改密后方可运行。见 [Runbook 第 1 步](#1-首次部署改-admin-密码)。
+- **prod/staging 硬化**（§12.3）：profile=prod 或 staging 启动时若 `sys_user` 仍存种子默认密码哈希（逐字节比对，**非**弱口令检测——BCrypt 随机盐，改回 `admin123` 也不会命中同一哈希，仅捕获"从未改过种子"）即**拒启**。强制首次改密后方可运行。见 [Runbook 第 1 步](#1-首次部署改-admin-密码)。
 
 ## API 文档
 
 - dev profile：`http://localhost:8080/swagger-ui.html`（springdoc-openapi 2.8.6）。
-- prod profile：swagger-ui **关闭**（API 文档不公网暴露，§10 安全）。
+- prod / staging profile：swagger-ui **关闭**（API 文档不公网暴露，§10 安全）。
 
 ## CI
 

@@ -1,0 +1,162 @@
+# staging profile：pre-prod 预验证（介于 dev 与 prod，§12.3）。
+# 口径：**安全态势同 prod**（env 驱动零硬编码、redis 缓存、prod 安全头/CORS 守卫/种子密码启动检查、swagger 关、
+# ECS 结构化日志）+ **可观测性同 dev**（actuator 暴露 metrics/info + health 详情、tracing 全采样）-- 内网/QA 可观测，
+# actuator 不经 nginx 反代（不裸露公网，§10.1）。
+# 与 prod 的差异（staging 预验迭代容忍）：flyway baseline-on-migrate=true（staging 库可非 fresh）；
+# HSTS 缺省关（staging 常 HTTP，env 可开）、refresh cookie secure 缺省 false（同理，env 可开）。
+# 启动：SPRING_PROFILES_ACTIVE=staging + DB_URL/DB_USERNAME/DB_PASSWORD/REDIS_PASSWORD/APP_SECRET_AES_KEY_V1 env 显式提供。
+spring:
+  datasource:
+    url: ${DB_URL}                    # 必填（同 prod 口径，env 驱动零硬编码）
+    username: ${DB_USERNAME}          # 必填
+    password: ${DB_PASSWORD}          # 必填
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      connection-init-sql: "SET time_zone='+00:00'"   # §10.6 会话 TZ=UTC
+      pool-name: cherry-hikari
+      maximum-pool-size: 20           # prod 级连接池调优（dev 默认 10）
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true         # staging 迭代容忍：非 fresh 库兜底（prod=false 安全口径）
+  cache:
+    type: ${CHERRY_CACHE_TYPE:redis}  # staging 默认 redis（多实例 pre-prod，验 §4.4 撤销即时性/nonce/幂等跨实例）
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.cache.CacheAutoConfiguration
+  data:
+    redis:
+      host: ${REDIS_HOST}             # 必填
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD}     # 必填（redis 需鉴权，§4.3）
+      lettuce:
+        pool:
+          enabled: true
+          max-active: 32
+          max-idle: 16
+          min-idle: 4
+          max-wait: 2s
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  http:
+    clients:
+      connect-timeout: 5s
+      read-timeout: 10s
+
+server:
+  port: 8080
+  shutdown: graceful
+  forward-headers-strategy: native     # 信任反代 X-Forwarded-*（同 prod）
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # staging 可观测性（同 dev）：health/info/metrics/prometheus 全暴露（内网/QA 排障，不经 nginx 公网，§10.1）。
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always             # staging 泄露健康细节（DB/Redis 连通性，内网 QA 排障；prod=never 减面）
+  tracing:
+    sampling:
+      probability: 1.0                 # staging 全采样（验链路/排查；prod=0.1 减量）
+
+logging:
+  level:
+    com.cherry: info
+  structured:
+    format:
+      console: ecs                     # 结构化日志同 prod（验 prod 日志格式，含 traceId/spanId/userId）
+  pattern:
+    level: "%5p [%X{traceId:-},%X{spanId:-},%X{userId:-}]"
+
+springdoc:
+  api-docs:
+    enabled: false                     # swagger 关（安全态势同 prod；QA 文档走 dev profile）
+  swagger-ui:
+    enabled: false
+
+mybatis-flex:
+  global-config:
+    print-banner: false
+
+# §6.2/§6.3 安全配置（密钥走 env 不入此，§10.2）
+cherry:
+  slow-sql:
+    threshold-ms: 500
+  security:
+    access-token-ttl: 2h
+    refresh-token-ttl: 7d
+    refresh-cookie:
+      # §6.3 refresh cookie：staging 常 HTTP 故 secure 缺省 false（prod=true）；HTTPS staging 经 env 置 true。
+      secure: ${CHERRY_REFRESH_COOKIE_SECURE:false}
+    # §3.3/§6.4 app_secret AES-GCM 密钥：staging 必填（同 prod，真实密钥经 APP_SECRET_AES_KEY_V1 env，无 dev 占位兜底）。
+    app-secret-aes-keys:
+      "1": ${APP_SECRET_AES_KEY_V1}
+  openapi:
+    timestamp-window: 5m
+    nonce-min-length: 8
+    default-rate-qps: 10
+    default-rate-day: 10000
+  # §7 业务报文加密（staging 缺省关闭，同 prod；启用需 CHERRY_CRYPTO_ENABLED=true + RSA 密钥对经 env）。
+  crypto:
+    enabled: ${CHERRY_CRYPTO_ENABLED:false}
+    paths:
+      - /auth/login
+      - /system/**
+    mode: rsa
+    rsa-public-key: ${CHERRY_CRYPTO_RSA_PUBLIC_KEY:}
+    rsa-private-key: ${CHERRY_CRYPTO_RSA_PRIVATE_KEY:}
+  web:
+    cors:
+      allowed-origins: ${CHERRY_CORS_ALLOWED_ORIGINS}   # CORS 守卫同 prod（必填，env 未配则拒启 = 非 *，§15）
+  security-headers:
+    # CSP staging 严（同 prod；swagger 关故无需 unsafe-inline/eval）。
+    content-security-policy: ${CHERRY_SECURITY_CSP:frame-ancestors 'none'; default-src 'self'; object-src 'none'; base-uri 'self'}
+    # HSTS staging 缺省关（常 HTTP，避 HSTS 缓存困扰；HTTPS staging 经 CHERRY_HSTS env 置 max-age=...）。
+    # SecurityHeaderFilter 对空值跳过下发（isBlank 守卫），故缺省不产 HSTS 头。
+    strict-transport-security: ${CHERRY_HSTS:}
+
+# §10.4 Resilience4j（同 prod/dev 口径；staging 可按负载调参）
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        failure-rate-threshold: 50
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+    instances:
+      cherry-default:
+        base-config: default
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 10s
+        cancel-running-future: true
+    instances:
+      cherry-default:
+        base-config: default
+  retry:
+    configs:
+      default:
+        max-attempts: 3
+        wait-duration: 500ms
+        retry-exceptions:
+          - java.io.IOException
+          - java.util.concurrent.TimeoutException
+          - org.springframework.web.client.ResourceAccessException
+    instances:
+      cherry-default:
+        base-config: default
+  bulkhead:
+    configs:
+      default:
+        max-concurrent-calls: 50
+        max-wait-duration: 0
+    instances:
+      cherry-default:
+        base-config: default

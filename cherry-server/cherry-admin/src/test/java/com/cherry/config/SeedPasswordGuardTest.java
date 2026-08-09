@@ -1,8 +1,10 @@
 package com.cherry.config;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -42,5 +44,13 @@ class SeedPasswordGuardTest {
     void enforce_passes_when_count_null_defensive() {
         SeedPasswordGuard guard = new SeedPasswordGuard(mockJdbc(null));
         assertThatCode(guard::enforce).doesNotThrowAnyException();
+    }
+
+    @Test
+    void guard_is_active_under_prod_and_staging_profiles() {
+        // §12.3：staging 同 prod 守种子密码（pre-prod 预验 prod 启动检查路径，防 staging 绕过）。
+        Profile profile = SeedPasswordGuard.class.getAnnotation(Profile.class);
+        assertThat(profile).as("@Profile 必须存在").isNotNull();
+        assertThat(profile.value()).containsExactlyInAnyOrder("prod", "staging");
     }
 }
