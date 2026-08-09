@@ -16,7 +16,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * §12.3 staging profile 上下文加载验证：application-staging.yml 解析/绑定 + env 驱动占位全解析
  * + redis 缓存默认 + swagger 关 + ECS 结构化日志 + actuator 可观测面 + tracing 全采样。
- * flow tier（realmysql=true，本地 MySQL/Redis 192.168.100.109）。
+ * flow tier（realmysql=true）：DB/Redis 经 env 驱动（CI 127.0.0.1 service container / 本地 192.168.100.109，
+ * 密码仅经 env 提供，零硬编码；与 dev profile flow 测试同口径）。
  *
  * <p>{@link SeedPasswordGuard} 经 {@code @MockitoBean} 替换：本地库存种子 admin/admin123，
  * staging（同 prod）守种子密码会拒启 -> mock 避之；本测试验 staging <b>配置装配</b>，不验种子拒绝
@@ -35,13 +36,20 @@ class CherryStagingProfileTest {
 
     @DynamicPropertySource
     static void stagingEnv(DynamicPropertyRegistry registry) {
-        // staging yml 全 env 驱动无默认 -> 测试显式提供（本地 infra 192.168.100.109，密码 123456）
-        registry.add("DB_URL", () -> "jdbc:mysql://192.168.100.109:3306/cherry"
-                + "?serverTimezone=UTC&useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true");
-        registry.add("DB_USERNAME", () -> "root");
-        registry.add("DB_PASSWORD", () -> "123456");
-        registry.add("REDIS_HOST", () -> "192.168.100.109");
-        registry.add("REDIS_PASSWORD", () -> "123456");
+        // staging yml 全 env 驱动无默认（prod 安全口径）-> 测试提供占位解析值。
+        // 与 dev profile 同口径：DB_HOST/DB_USERNAME/DB_PASSWORD/REDIS_HOST/REDIS_PASSWORD 经 env 覆盖
+        // （CI GHA service container 注 DB_HOST=127.0.0.1 + DB_PASSWORD=cherry-ci + 无鉴权 redis；
+        //  本地 192.168.100.109，密码仅经 env 提供，零硬编码）。REDIS_PASSWORD 缺省空（CI redis 无鉴权）。
+        // DB_URL 由 DB_HOST/DB_PORT 拼（含 createDatabaseIfNotExist=true，CI fresh 库兜底，同 dev）。
+        String dbHost = System.getenv().getOrDefault("DB_HOST", "192.168.100.109");
+        String dbPort = System.getenv().getOrDefault("DB_PORT", "3306");
+        registry.add("DB_URL", () -> "jdbc:mysql://" + dbHost + ":" + dbPort + "/cherry"
+                + "?serverTimezone=UTC&useUnicode=true&characterEncoding=utf8"
+                + "&useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true");
+        registry.add("DB_USERNAME", () -> System.getenv().getOrDefault("DB_USERNAME", "root"));
+        registry.add("DB_PASSWORD", () -> System.getenv().getOrDefault("DB_PASSWORD", "root"));
+        registry.add("REDIS_HOST", () -> System.getenv().getOrDefault("REDIS_HOST", "192.168.100.109"));
+        registry.add("REDIS_PASSWORD", () -> System.getenv().getOrDefault("REDIS_PASSWORD", ""));
         registry.add("APP_SECRET_AES_KEY_V1", () -> "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
         registry.add("CHERRY_CORS_ALLOWED_ORIGINS", () -> "http://localhost:5173");
     }
